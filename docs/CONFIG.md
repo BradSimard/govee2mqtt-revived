@@ -309,7 +309,10 @@ Sensitivity is separate. The **Music Sensitivity** number entity stores the valu
 used the next time you select a `Music:` effect; it is not sent on its own,
 because Govee rejects a `music_setting` call that omits the style, and sending
 the style would switch the light into music mode (and power it on) as a side
-effect of moving a slider.
+effect of moving a slider. On a light that switches music styles over LAN (the
+H2800, see [MUSIC_MODE.md](MUSIC_MODE.md)) a `Music:` effect goes over LAN with
+this value, and while the light plays such a style a slider move is sent to it
+at once.
 
 The value is held in memory. After a Govee2MQTT restart the entity reads as
 unknown until you set it again, and a `Music:` effect selected in the meantime
