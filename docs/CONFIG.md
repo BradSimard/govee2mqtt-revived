@@ -284,7 +284,7 @@ let you trim or disable the published effect list. They are environment-only
 |CLI|ENV|App Config|Default|Purpose|
 |---|---|----------|-------|-------|
 |*(none)*|`GOVEE_DISABLE_EFFECTS=true`|`disable_effects`|*(off)*|Stop publishing effect lists for every device. Use this if a long effect list breaks the Google Home integration.|
-|*(none)*|`GOVEE_ALLOWED_EFFECTS=Aurora,Rainbow`|`allowed_effects`|*(all)*|Comma-separated allowlist; only effects matching these names are published. Keeps some effects while shrinking the payload.|
+|*(none)*|`GOVEE_ALLOWED_EFFECTS=Sunrise,Rainbow`|`allowed_effects`|*(all)*|Comma-separated allowlist; only effects matching these names are published. Keeps some effects while shrinking the payload.|
 
 `disable_effects` wins: if it is set, no effects are published regardless of
 `allowed_effects`. Both also apply to the effect lists on the web page.
