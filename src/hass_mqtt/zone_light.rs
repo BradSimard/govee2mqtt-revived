@@ -50,7 +50,7 @@ pub fn scene_to_restore(
             None => pending,
         }
     };
-    // A music style has no LAN form to restart it with
+    // Only scenes are restarted, not music styles
     scene
         .filter(|name| !name.starts_with("Music: "))
         .map(str::to_string)
