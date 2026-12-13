@@ -1058,6 +1058,13 @@ async fn mqtt_set_music_palette(
                     device.sku,
                     styles.join(", ")
                 ),
+                None if crate::music::music_styles_read_back_only(&device.sku) => {
+                    anyhow::anyhow!(
+                        "the music styles of {} are known, but palette frames have \
+                         not been tried on it yet",
+                        device.sku
+                    )
+                }
                 None => anyhow::anyhow!(
                     "{} has no music profile table entry yet; \
                  docs/MUSIC_MODE.md describes how to map a new SKU",

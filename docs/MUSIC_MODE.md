@@ -112,6 +112,19 @@ Notes:
   device's Status sensor; it carries no times, which would make Home Assistant
   record a new set of attributes on every poll).
 
+## Reading the playing style
+
+A light in music mode reports `aa 05 13 <style id> <sensitivity> …` in its
+AWS IoT status, whichever way the style was picked: in the Govee app, through
+the Platform API or over LAN. The Platform API's own device state leaves
+`musicMode` empty, so this report is the only way to know a style picked in the
+app. Where the style id is in the table below and the device offers that style
+as a `Music: <style>` effect, Home Assistant shows it as the light's effect,
+like a scene picked in the app.
+
+A model marked *read-back only* has its style ids mapped from this report but
+no palette frames tried, so `set-music-palette` refuses it.
+
 ## Supported devices
 
 Music styles are selected on the wire by a **profile id** that is
@@ -128,6 +141,7 @@ SKUs, and ids are not portable. The mapped SKUs live in
 | H7025 | Outdoor string light, 15 bulbs | fragmented, 8 | Rhythm (inline), Hopping (background), Star (background), Sway, Rolling, Piano Keys, Flow, Twinkle, Day and Night, Separation |
 | H61E5 | COB strip, 36 ICs | fragmented, 17 | Rhythm, Spectrum, Energic, Rolling (all inline), Sprouting, Shiny, Separation, Hopping (background), Piano Keys, Fountain, Day and Night |
 | H8057 | Flood lights, four heads | fragmented, 17 | Waves, Shiny, Hopping (background), Flow, Colorful |
+| H2800 | Monitor light bar | read-back only | Rhythm, Rolling, Smudge, Wave, MusicSurround, Hopping, Energic, Gradient Movement, Cover, Sway |
 
 The style ids above were captured from app traffic and visually verified
 on these SKUs. The palette frames themselves have live runtime
