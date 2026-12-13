@@ -40,15 +40,20 @@ pub fn scene_to_restore(
     if !matches!(zone.kind, ZoneLightKind::White { .. }) {
         return None;
     }
-    if plan.ends_scene() {
-        return active.or(pending).map(str::to_string);
-    }
-    // Switching the white zone on or off leaves a running scene alone, and
-    // must not give up a restart that is already waiting either
-    match active {
-        Some(_) => None,
-        None => pending.map(str::to_string),
-    }
+    let scene = if plan.ends_scene() {
+        active.or(pending)
+    } else {
+        // Switching the white zone on or off leaves a running scene alone, and
+        // must not give up a restart that is already waiting either
+        match active {
+            Some(_) => None,
+            None => pending,
+        }
+    };
+    // A music style has no LAN form to restart it with
+    scene
+        .filter(|name| !name.starts_with("Music: "))
+        .map(str::to_string)
 }
 
 /// The JSON payload Home Assistant sends to a zone light.
@@ -486,6 +491,8 @@ mod tests {
         // A colour zone: the user is replacing the scene
         assert_eq!(restore(zone("wall"), &change, Some("Aurora"), None), None);
         assert_eq!(restore(desk, &change, None, None), None);
+        // A music style is not restarted
+        assert_eq!(restore(desk, &change, Some("Music: Energic"), None), None);
     }
 
     #[test]

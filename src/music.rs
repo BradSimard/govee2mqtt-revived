@@ -60,7 +60,10 @@ pub struct MusicStyle {
 
 struct SkuMusicProfiles {
     sku: &'static str,
-    dialect: MusicDialect,
+    /// `None` while only the style ids are known, from the light's
+    /// `aa 05 13` read-back: the palette frames have not been tried, so
+    /// `set-music-palette` refuses the model, but its style can be named.
+    dialect: Option<MusicDialect>,
     styles: &'static [MusicStyle],
 }
 
@@ -112,7 +115,7 @@ const fn inline(name: &'static str, profile: u8) -> MusicStyle {
 static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     SkuMusicProfiles {
         sku: "H607C",
-        dialect: MusicDialect::Classic,
+        dialect: Some(MusicDialect::Classic),
         styles: &[
             plain("Touching", 0x73),
             plain("Rhythm", 0x72),
@@ -127,7 +130,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     },
     SkuMusicProfiles {
         sku: "H6020",
-        dialect: MusicDialect::Classic,
+        dialect: Some(MusicDialect::Classic),
         styles: &[
             plain("Rhythm", 0x38),
             plain("Beat A", 0x4e),
@@ -139,7 +142,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     },
     SkuMusicProfiles {
         sku: "H60B0",
-        dialect: MusicDialect::Classic,
+        dialect: Some(MusicDialect::Classic),
         styles: &[
             plain("Stippling", 0x83),
             plain("Hopping", 0x33),
@@ -161,7 +164,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     // until their palettes have been tried.
     SkuMusicProfiles {
         sku: "H60B2",
-        dialect: MusicDialect::Classic,
+        dialect: Some(MusicDialect::Classic),
         styles: &[
             plain("Bloom", 0x43),
             plain("Rhythm", 0x4b),
@@ -183,7 +186,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     // colour inline (snapshots with and without the soft flag).
     SkuMusicProfiles {
         sku: "H7025",
-        dialect: MusicDialect::Fragmented { tail_max: 8 },
+        dialect: Some(MusicDialect::Fragmented { tail_max: 8 }),
         styles: &[
             inline("Rhythm", 0x03),
             with_background("Hopping", 0x48, 0x03, &[]),
@@ -211,7 +214,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     // from the cloud without any `a3` frame: their one colour is inline.
     SkuMusicProfiles {
         sku: "H61E5",
-        dialect: MusicDialect::Fragmented { tail_max: 17 },
+        dialect: Some(MusicDialect::Fragmented { tail_max: 17 }),
         styles: &[
             inline("Rhythm", 0x03),
             inline("Spectrum", 0x04),
@@ -243,13 +246,34 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     // the Platform API accepts it and the light does nothing.
     SkuMusicProfiles {
         sku: "H8057",
-        dialect: MusicDialect::Fragmented { tail_max: 17 },
+        dialect: Some(MusicDialect::Fragmented { tail_max: 17 }),
         styles: &[
             plain("Waves", 0x49),
             with_tail("Shiny", 0x64, &[0x05, 0x64, 0x0a]),
             with_background("Hopping", 0x31, 0x0f, &[]),
             plain("Flow", 0x48),
             plain("Colorful", 0x63),
+        ],
+    },
+    // H2800 (BLE 1.00.21, Wi-Fi 1.01.14), 2026-12-13: ids from the `aa 05 13`
+    // read-back, with each style set through the Platform API and again
+    // picked in the Govee app; the two agree. Sway was seen only from the
+    // app: set through the Platform API, the lamp keeps the style before
+    // it. Palette frames not tried yet, hence no dialect.
+    SkuMusicProfiles {
+        sku: "H2800",
+        dialect: None,
+        styles: &[
+            plain("Rhythm", 0x31),
+            plain("Rolling", 0x32),
+            plain("Smudge", 0x38),
+            plain("Wave", 0x39),
+            plain("MusicSurround", 0x42),
+            plain("Hopping", 0x48),
+            plain("Energic", 0x53),
+            plain("Gradient Movement", 0x65),
+            plain("Cover", 0xa4),
+            plain("Sway", 0xa5),
         ],
     },
 ];
@@ -259,19 +283,43 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
 /// spelling, case-insensitively.
 pub fn music_style(sku: &str, style: &str) -> Option<(MusicDialect, &'static MusicStyle)> {
     let entry = MUSIC_PROFILES.iter().find(|entry| entry.sku == sku)?;
+    let dialect = entry.dialect?;
     entry
         .styles
         .iter()
         .find(|candidate| candidate.name.eq_ignore_ascii_case(style))
-        .map(|style| (entry.dialect, style))
+        .map(|style| (dialect, style))
 }
 
-/// Style names available for a SKU, for error messages and documentation.
+/// Style names available for a palette on a SKU, for error messages and
+/// documentation. A model known only from read-back has none.
 pub fn music_styles(sku: &str) -> Option<Vec<&'static str>> {
     MUSIC_PROFILES
         .iter()
-        .find(|entry| entry.sku == sku)
+        .find(|entry| entry.sku == sku && entry.dialect.is_some())
         .map(|entry| entry.styles.iter().map(|style| style.name).collect())
+}
+
+/// The name of the style a light reports with `aa 05 13 <id>`, in the table's
+/// spelling. `None` for an id the table does not know, or one that two
+/// styles share, as it names neither for sure.
+pub fn music_style_name(sku: &str, id: u8) -> Option<&'static str> {
+    let entry = MUSIC_PROFILES.iter().find(|entry| entry.sku == sku)?;
+    style_name_by_id(entry.styles, id)
+}
+
+/// Whether a SKU's style ids are known, from read-back, but no palette
+/// frames have been tried on it
+pub fn music_styles_read_back_only(sku: &str) -> bool {
+    MUSIC_PROFILES
+        .iter()
+        .any(|entry| entry.sku == sku && entry.dialect.is_none())
+}
+
+fn style_name_by_id(styles: &[MusicStyle], id: u8) -> Option<&'static str> {
+    let mut found = styles.iter().filter(|style| style.profile == id);
+    let style = found.next()?;
+    found.next().is_none().then_some(style.name)
 }
 
 /// Parse a `#rrggbb` colour string into an RGB triple.
@@ -339,7 +387,7 @@ mod test {
         // entry with a tail or an inline style would be silently wrong.
         for entry in MUSIC_PROFILES
             .iter()
-            .filter(|entry| entry.dialect == MusicDialect::Classic)
+            .filter(|entry| entry.dialect == Some(MusicDialect::Classic))
         {
             for style in entry.styles {
                 assert_eq!(
@@ -360,6 +408,50 @@ mod test {
         let styles = music_styles("H8057").expect("H8057 is mapped");
         assert_eq!(styles, ["Waves", "Shiny", "Hopping", "Flow", "Colorful"]);
         assert_eq!(music_styles("H9999"), None);
+    }
+
+    #[test]
+    fn h2800_styles_are_named_from_their_ids() {
+        assert_eq!(music_style_name("H2800", 0x53), Some("Energic"));
+        assert_eq!(music_style_name("H2800", 0xa4), Some("Cover"));
+        assert_eq!(music_style_name("H2800", 0xa5), Some("Sway"));
+        assert_eq!(music_style_name("H2800", 0x77), None);
+        // Models mapped for palettes are named the same way
+        assert_eq!(music_style_name("H607C", 0x72), Some("Rhythm"));
+        assert_eq!(music_style_name("H9999", 0x72), None);
+    }
+
+    #[test]
+    fn a_shared_id_names_no_style() {
+        let styles = [plain("One", 0x10), plain("Two", 0x10), plain("Three", 0x11)];
+        assert_eq!(style_name_by_id(&styles, 0x10), None);
+        assert_eq!(style_name_by_id(&styles, 0x11), Some("Three"));
+    }
+
+    /// No palette frames have been tried on the H2800
+    #[test]
+    fn set_music_palette_refuses_a_model_without_a_dialect() {
+        assert!(music_style("H2800", "Energic").is_none());
+        assert_eq!(music_styles("H2800"), None);
+        assert!(music_styles_read_back_only("H2800"));
+        assert!(!music_styles_read_back_only("H607C"));
+        assert!(!music_styles_read_back_only("H9999"));
+    }
+
+    /// Every id in the table names its style: no two styles of a model share one
+    #[test]
+    fn no_model_has_two_styles_with_one_id() {
+        for entry in MUSIC_PROFILES {
+            for style in entry.styles {
+                assert_eq!(
+                    style_name_by_id(entry.styles, style.profile),
+                    Some(style.name),
+                    "{} {}",
+                    entry.sku,
+                    style.name
+                );
+            }
+        }
     }
 
     #[test]

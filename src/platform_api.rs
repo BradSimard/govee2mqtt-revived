@@ -1151,7 +1151,7 @@ impl DeviceCapability {
         }
     }
 
-    fn music_mode_options(&self) -> Option<&[EnumOption]> {
+    pub fn music_mode_options(&self) -> Option<&[EnumOption]> {
         if self.kind != DeviceCapabilityKind::MusicSetting
             || !self.instance.eq_ignore_ascii_case("musicMode")
         {

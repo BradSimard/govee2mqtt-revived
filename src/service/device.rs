@@ -1051,6 +1051,11 @@ impl Device {
     pub fn set_http_device_info(&mut self, info: HttpDeviceInfo) {
         self.http_device_info.replace(info);
         self.last_http_device_update.replace(Utc::now());
+        // A music style reported before the Platform API's styles were known
+        // can be named now
+        if let Some(report @ LightModeReport::Music { .. }) = self.reported_light_mode {
+            self.apply_light_mode_report(report);
+        }
     }
 
     pub fn set_http_device_state(&mut self, mut state: HttpDeviceState) {
@@ -1447,6 +1452,20 @@ impl Device {
                     }
                 }
             },
+            LightModeReport::Music { style } => match self.offered_music_effect(style) {
+                Some(name) => {
+                    self.active_scene = Some(name);
+                    self.scene_from_report = true;
+                }
+                // As for a scene code with no name: a style the bridge set
+                // stays, an effect named from an earlier report is over
+                None => {
+                    log::debug!("{self} reports music style {style:#04x}, which has no known name");
+                    if self.scene_from_report {
+                        self.forget_reported_scene();
+                    }
+                }
+            },
             LightModeReport::Other(mode) => {
                 if self.scene_from_report {
                     self.forget_reported_scene();
@@ -1464,6 +1483,20 @@ impl Device {
                 }
             }
         }
+    }
+
+    /// The `Music: <style>` effect this device offers for a reported style
+    /// id, spelt as the Platform API offers it
+    fn offered_music_effect(&self, style: u8) -> Option<String> {
+        let name = crate::music::music_style_name(&self.sku, style)?;
+        let option = self
+            .http_device_info
+            .as_ref()?
+            .capability_by_instance("musicMode")?
+            .music_mode_options()?
+            .iter()
+            .find(|option| option.name.eq_ignore_ascii_case(name))?;
+        Some(format!("Music: {}", option.name))
     }
 
     fn forget_reported_scene(&mut self) {
@@ -2836,6 +2869,86 @@ mod test {
         let mut other = Device::new("H6061", "AA:BB:CC:DD:EE:FF:42:2A");
         other.set_lan_device(lan_device("H6061"));
         assert!(!other.scene_goes_over_lan_first("Neon City"));
+    }
+
+    /// The H2800's `musicMode` capability, as its Platform API declares it
+    fn h2800_music_info() -> HttpDeviceInfo {
+        let options: Vec<_> = [
+            ("Rhythm", 0),
+            ("Energic", 1),
+            ("Gradient Movement", 2),
+            ("MusicSurround", 5),
+        ]
+        .iter()
+        .map(|(name, value)| serde_json::json!({"name": name, "value": value}))
+        .collect();
+        serde_json::from_value(serde_json::json!({
+            "sku": "H2800",
+            "device": "AA:BB:CC:DD:EE:FF:42:2A",
+            "type": "devices.types.light",
+            "capabilities": [{
+                "type": "devices.capabilities.music_setting",
+                "instance": "musicMode",
+                "parameters": {
+                    "dataType": "STRUCT",
+                    "fields": [{
+                        "fieldName": "musicMode",
+                        "dataType": "ENUM",
+                        "options": options,
+                        "required": true
+                    }]
+                }
+            }]
+        }))
+        .unwrap()
+    }
+
+    /// A style picked in the Govee app is named from the lamp's report, in
+    /// the spelling the Platform API offers
+    #[test]
+    fn reported_music_style_becomes_the_active_effect() {
+        let mut device = light_with_scene_codes();
+        device.set_http_device_info(h2800_music_info());
+
+        device.set_reported_light_mode(LightModeReport::Music { style: 0x53 });
+        assert_eq!(device.active_scene_name(), Some("Music: Energic"));
+        device.set_reported_light_mode(LightModeReport::Music { style: 0x42 });
+        assert_eq!(device.active_scene_name(), Some("Music: MusicSurround"));
+
+        // A style with no known id ends an effect named from a report
+        device.set_reported_light_mode(LightModeReport::Music { style: 0x77 });
+        assert_eq!(device.active_scene_name(), None);
+
+        // Back to a scene
+        device.set_reported_light_mode(LightModeReport::Music { style: 0x31 });
+        assert_eq!(device.active_scene_name(), Some("Music: Rhythm"));
+        device.set_reported_light_mode(LightModeReport::Scene(33305));
+        assert_eq!(device.active_scene_name(), Some("Neon City"));
+    }
+
+    #[test]
+    fn music_style_without_a_name_keeps_an_effect_the_bridge_set() {
+        let mut device = light_with_scene_codes();
+        device.set_http_device_info(h2800_music_info());
+        device.set_active_scene(Some("Music: Energic"));
+        let_scene_command_settle(&mut device);
+        // Cover is in the table, but this device does not offer it
+        device.set_reported_light_mode(LightModeReport::Music { style: 0xa4 });
+        assert_eq!(device.active_scene_name(), Some("Music: Energic"));
+    }
+
+    /// The first status report can come before the Platform API's device list
+    #[test]
+    fn music_style_reported_early_is_named_once_the_styles_are_known() {
+        let mut device = light_with_scene_codes();
+        device.set_reported_light_mode(LightModeReport::Music { style: 0x53 });
+        assert_eq!(device.active_scene_name(), None);
+        device.set_http_device_info(h2800_music_info());
+        assert_eq!(device.active_scene_name(), Some("Music: Energic"));
+
+        // A solid colour from the Govee app ends it
+        device.set_reported_light_mode(LightModeReport::Other(0x15));
+        assert_eq!(device.active_scene_name(), None);
     }
 
     fn lan_device(sku: &str) -> LanDevice {
