@@ -1485,6 +1485,13 @@ impl Device {
         }
     }
 
+    /// The music style an effect name (`Music: <style>`) switches on over LAN,
+    /// if this device can do that and is reachable there
+    pub fn lan_music_style(&self, effect: &str) -> Option<&'static crate::music::MusicStyle> {
+        self.lan_device.as_ref()?;
+        crate::music::music_style_for_lan(&self.sku, effect.strip_prefix("Music: ")?)
+    }
+
     /// The `Music: <style>` effect this device offers for a reported style
     /// id, spelt as the Platform API offers it
     fn offered_music_effect(&self, style: u8) -> Option<String> {
@@ -2935,6 +2942,23 @@ mod test {
         // Cover is in the table, but this device does not offer it
         device.set_reported_light_mode(LightModeReport::Music { style: 0xa4 });
         assert_eq!(device.active_scene_name(), Some("Music: Energic"));
+    }
+
+    #[test]
+    fn music_effects_go_over_lan_only_where_the_table_allows() {
+        let mut h2800 = Device::new("H2800", "AA:BB:CC:DD:EE:FF:42:2A");
+        assert!(h2800.lan_music_style("Music: Sway").is_none());
+        h2800.set_lan_device(lan_device("H2800"));
+        assert_eq!(
+            h2800.lan_music_style("Music: Sway").map(|s| s.profile),
+            Some(0xa5)
+        );
+        assert!(h2800.lan_music_style("Neon City").is_none());
+        assert!(h2800.lan_music_style("Music: Nope").is_none());
+
+        let mut other = Device::new("H607C", "AA:BB:CC:DD:EE:FF:42:2A");
+        other.set_lan_device(lan_device("H607C"));
+        assert!(other.lan_music_style("Music: Rhythm").is_none());
     }
 
     /// The first status report can come before the Platform API's device list

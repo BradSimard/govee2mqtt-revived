@@ -56,10 +56,18 @@ pub struct MusicStyle {
     /// The internal profile id, not the Platform API enum value.
     pub profile: u8,
     pub shape: StyleShape,
+    /// The byte after the sensitivity in the `33 05 13` activation frame,
+    /// for models that switch styles over LAN with that frame alone. Its
+    /// meaning is not known; the value is the one the Govee app leaves.
+    pub lan_parameter: u8,
 }
 
 struct SkuMusicProfiles {
     sku: &'static str,
+    /// A style can be switched on over LAN with the `33 05 13` activation
+    /// frame alone, with automatic colours or one fixed colour
+    /// ([`crate::ble::SetMusicStyle`]).
+    lan_activation: bool,
     /// `None` while only the style ids are known, from the light's
     /// `aa 05 13` read-back: the palette frames have not been tried, so
     /// `set-music-palette` refuses the model, but its style can be named.
@@ -73,6 +81,7 @@ const fn plain(name: &'static str, profile: u8) -> MusicStyle {
         name,
         profile,
         shape: StyleShape::Palette(&[]),
+        lan_parameter: 0x01,
     }
 }
 
@@ -82,6 +91,7 @@ const fn with_tail(name: &'static str, profile: u8, tail: &'static [u8]) -> Musi
         name,
         profile,
         shape: StyleShape::Palette(tail),
+        lan_parameter: 0x01,
     }
 }
 
@@ -96,6 +106,18 @@ const fn with_background(
         name,
         profile,
         shape: StyleShape::Background { brightness, suffix },
+        lan_parameter: 0x01,
+    }
+}
+
+/// A palette style switched on over LAN with another parameter byte than
+/// the usual `01` (see [`MusicStyle::lan_parameter`]).
+const fn with_lan_parameter(name: &'static str, profile: u8, lan_parameter: u8) -> MusicStyle {
+    MusicStyle {
+        name,
+        profile,
+        shape: StyleShape::Palette(&[]),
+        lan_parameter,
     }
 }
 
@@ -105,6 +127,7 @@ const fn inline(name: &'static str, profile: u8) -> MusicStyle {
         name,
         profile,
         shape: StyleShape::Inline,
+        lan_parameter: 0x01,
     }
 }
 
@@ -115,6 +138,7 @@ const fn inline(name: &'static str, profile: u8) -> MusicStyle {
 static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     SkuMusicProfiles {
         sku: "H607C",
+        lan_activation: false,
         dialect: Some(MusicDialect::Classic),
         styles: &[
             plain("Touching", 0x73),
@@ -130,6 +154,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     },
     SkuMusicProfiles {
         sku: "H6020",
+        lan_activation: false,
         dialect: Some(MusicDialect::Classic),
         styles: &[
             plain("Rhythm", 0x38),
@@ -142,6 +167,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     },
     SkuMusicProfiles {
         sku: "H60B0",
+        lan_activation: false,
         dialect: Some(MusicDialect::Classic),
         styles: &[
             plain("Stippling", 0x83),
@@ -164,6 +190,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     // until their palettes have been tried.
     SkuMusicProfiles {
         sku: "H60B2",
+        lan_activation: false,
         dialect: Some(MusicDialect::Classic),
         styles: &[
             plain("Bloom", 0x43),
@@ -186,6 +213,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     // colour inline (snapshots with and without the soft flag).
     SkuMusicProfiles {
         sku: "H7025",
+        lan_activation: false,
         dialect: Some(MusicDialect::Fragmented { tail_max: 8 }),
         styles: &[
             inline("Rhythm", 0x03),
@@ -214,6 +242,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     // from the cloud without any `a3` frame: their one colour is inline.
     SkuMusicProfiles {
         sku: "H61E5",
+        lan_activation: false,
         dialect: Some(MusicDialect::Fragmented { tail_max: 17 }),
         styles: &[
             inline("Rhythm", 0x03),
@@ -246,6 +275,7 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     // the Platform API accepts it and the light does nothing.
     SkuMusicProfiles {
         sku: "H8057",
+        lan_activation: false,
         dialect: Some(MusicDialect::Fragmented { tail_max: 17 }),
         styles: &[
             plain("Waves", 0x49),
@@ -259,17 +289,20 @@ static MUSIC_PROFILES: &[SkuMusicProfiles] = &[
     // read-back, with each style set through the Platform API and again
     // picked in the Govee app; the two agree. Sway was seen only from the
     // app: set through the Platform API, the lamp keeps the style before
-    // it. Palette frames not tried yet, hence no dialect.
+    // it. Palette frames not tried yet, hence no dialect. Every style
+    // switches on over LAN with the activation frame alone; Rolling and
+    // Hopping get the parameter bytes the app leaves (0b, 00).
     SkuMusicProfiles {
         sku: "H2800",
+        lan_activation: true,
         dialect: None,
         styles: &[
             plain("Rhythm", 0x31),
-            plain("Rolling", 0x32),
+            with_lan_parameter("Rolling", 0x32, 0x0b),
             plain("Smudge", 0x38),
             plain("Wave", 0x39),
             plain("MusicSurround", 0x42),
-            plain("Hopping", 0x48),
+            with_lan_parameter("Hopping", 0x48, 0x00),
             plain("Energic", 0x53),
             plain("Gradient Movement", 0x65),
             plain("Cover", 0xa4),
@@ -306,6 +339,17 @@ pub fn music_styles(sku: &str) -> Option<Vec<&'static str>> {
 pub fn music_style_name(sku: &str, id: u8) -> Option<&'static str> {
     let entry = MUSIC_PROFILES.iter().find(|entry| entry.sku == sku)?;
     style_name_by_id(entry.styles, id)
+}
+
+/// A style that can be switched on over LAN with the activation frame
+/// alone (case-insensitive name)
+pub fn music_style_for_lan(sku: &str, name: &str) -> Option<&'static MusicStyle> {
+    MUSIC_PROFILES
+        .iter()
+        .find(|entry| entry.sku == sku && entry.lan_activation)?
+        .styles
+        .iter()
+        .find(|style| style.name.eq_ignore_ascii_case(name))
 }
 
 /// Whether a SKU's style ids are known, from read-back, but no palette
@@ -436,6 +480,17 @@ mod test {
         assert!(music_styles_read_back_only("H2800"));
         assert!(!music_styles_read_back_only("H607C"));
         assert!(!music_styles_read_back_only("H9999"));
+    }
+
+    #[test]
+    fn h2800_styles_switch_over_lan() {
+        let sway = music_style_for_lan("H2800", "sway").expect("Sway over LAN");
+        assert_eq!((sway.profile, sway.lan_parameter), (0xa5, 0x01));
+        let rolling = music_style_for_lan("H2800", "Rolling").expect("Rolling over LAN");
+        assert_eq!((rolling.profile, rolling.lan_parameter), (0x32, 0x0b));
+        assert_eq!(music_style_for_lan("H2800", "Nope"), None);
+        // Models mapped for palettes keep their own frames
+        assert_eq!(music_style_for_lan("H607C", "Rhythm"), None);
     }
 
     /// Every id in the table names its style: no two styles of a model share one

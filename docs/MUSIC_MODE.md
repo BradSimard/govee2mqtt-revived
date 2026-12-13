@@ -125,6 +125,33 @@ like a scene picked in the app.
 A model marked *read-back only* has its style ids mapped from this report but
 no palette frames tried, so `set-music-palette` refuses it.
 
+## Styles over LAN without a palette
+
+Some models switch to a style with the activation frame alone, with no `a3`
+upload:
+
+```text
+33 05 13 <style> <sensitivity> <parameter> 00            automatic colours
+33 05 13 <style> <sensitivity> <parameter> 01 <R G B>    one fixed colour
+```
+
+On these models (*styles over LAN* in the table) a `Music: <style>` effect from
+Home Assistant goes over LAN first, with the stored Music Sensitivity, and the
+Platform API is the fallback when the LAN send fails. LAN is UDP without an
+answer, as for scenes over LAN: a light that is listed on the LAN but does not
+take the frame is not switched, and the Platform API is not tried. A colour
+given with the effect (`rgb_color`)
+becomes the fixed colour. While the light plays such a style, a Music
+Sensitivity change is sent at once, with automatic colours. The bridge never
+sends anything about the sound source: the light listens with its own
+microphone.
+
+The `parameter` byte is the one the Govee app leaves for the style, `01` for
+most; its meaning is not known. On the H2800 (BLE 1.00.21, Wi-Fi 1.01.14) all
+ten styles switched this way and looked like the app's by eye; `01 01 00 ff 00`
+made Energic react in green only. Sway switches over LAN, though the Platform
+API answers success and leaves the light on its previous style.
+
 ## Supported devices
 
 Music styles are selected on the wire by a **profile id** that is
@@ -141,7 +168,7 @@ SKUs, and ids are not portable. The mapped SKUs live in
 | H7025 | Outdoor string light, 15 bulbs | fragmented, 8 | Rhythm (inline), Hopping (background), Star (background), Sway, Rolling, Piano Keys, Flow, Twinkle, Day and Night, Separation |
 | H61E5 | COB strip, 36 ICs | fragmented, 17 | Rhythm, Spectrum, Energic, Rolling (all inline), Sprouting, Shiny, Separation, Hopping (background), Piano Keys, Fountain, Day and Night |
 | H8057 | Flood lights, four heads | fragmented, 17 | Waves, Shiny, Hopping (background), Flow, Colorful |
-| H2800 | Monitor light bar | read-back only | Rhythm, Rolling, Smudge, Wave, MusicSurround, Hopping, Energic, Gradient Movement, Cover, Sway |
+| H2800 | Monitor light bar | read-back only, styles over LAN | Rhythm, Rolling, Smudge, Wave, MusicSurround, Hopping, Energic, Gradient Movement, Cover, Sway |
 
 The style ids above were captured from app traffic and visually verified
 on these SKUs. The palette frames themselves have live runtime

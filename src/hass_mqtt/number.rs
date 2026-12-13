@@ -228,7 +228,8 @@ pub async fn mqtt_number_command(
     Ok(())
 }
 
-/// Sensitivity used the next time a `Music:` effect is selected.
+/// Sensitivity used the next time a `Music:` effect is selected, and sent at
+/// once to a light that plays a style it switches to over LAN.
 ///
 /// Reports a stored preference rather than device state, because Govee exposes
 /// no readback: `GET /user/devices` answers `""` for `musicMode` on lights, and
@@ -593,8 +594,8 @@ async fn store_music_sensitivity(
     // concurrent scene selection and other slider writes.
     let permit = state.acquire_device_update_permit(device).await?;
     log::info!(
-        "Storing music sensitivity {value} for {device}; \
-         it applies on the next Music: effect"
+        "Storing music sensitivity {value} for {device}; it goes with the next \
+         Music: effect, and at once to a light that plays one over LAN"
     );
     {
         state
@@ -657,6 +658,13 @@ async fn handle_music_sensitivity_command_with_hook<
     let device = state.resolve_device_read_only(id).await?;
     let clamped = parse_music_sensitivity(value)?;
     store_music_sensitivity(state, &device, clamped).await?;
+    // Over LAN the light takes the new value at once, while it plays a style
+    if let Err(err) = state
+        .resend_music_style_with_sensitivity(&device.id, clamped)
+        .await
+    {
+        log::warn!("Sending music sensitivity {clamped} to {device} over LAN: {err:#}");
+    }
 
     // Do not keep this device's FIFO dispatch lane behind broker I/O. The
     // publication lock orders background notifications, and each task re-reads

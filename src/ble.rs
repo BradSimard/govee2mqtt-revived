@@ -287,6 +287,11 @@ impl PacketManager {
             SetMusicInline::encode,
             SetMusicInline::decode,
         ));
+        all_codecs.push(PacketCodec::new(
+            &["Generic:Light"],
+            SetMusicStyle::encode,
+            SetMusicStyle::decode,
+        ));
 
         all_codecs.push(packet!(
             &["Generic:Light"],
@@ -1188,6 +1193,50 @@ impl SetMusicPaletteFragmented {
 /// colour follows. From H7025 app captures (replayed over the LAN) and
 /// the H61E5 read-back, which also showed that a second colour here is
 /// dropped by the light.
+/// Switches a light to a music style with the activation frame alone, no
+/// `a3` upload: `33 05 13 <style> <sensitivity> <parameter> 00` for automatic
+/// colours, `… <parameter> 01 <R G B>` for one fixed colour. Seen on an H2800:
+/// the light switches at once and reports the frame back in `aa 05 13`;
+/// `01 01 00 ff 00` made it react to sound in green only.
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct SetMusicStyle {
+    pub style: u8,
+    pub sensitivity: u8,
+    /// See [`crate::music::MusicStyle::lan_parameter`]
+    pub parameter: u8,
+    pub colour: Option<[u8; 3]>,
+}
+
+impl SetMusicStyle {
+    fn encode(&self) -> anyhow::Result<Vec<u8>> {
+        anyhow::ensure!(
+            self.sensitivity <= 100,
+            "sensitivity is a percentage, got {}",
+            self.sensitivity
+        );
+        let mut frame = vec![
+            0x33,
+            0x05,
+            0x13,
+            self.style,
+            self.sensitivity,
+            self.parameter,
+        ];
+        match self.colour {
+            Some(colour) => {
+                frame.push(0x01);
+                frame.extend_from_slice(&colour);
+            }
+            None => frame.push(0x00),
+        }
+        Ok(finish(frame))
+    }
+
+    fn decode(_data: &[u8]) -> anyhow::Result<GoveeBlePacket> {
+        anyhow::bail!("SetMusicStyle::decode is not implemented");
+    }
+}
+
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct SetMusicInline {
     pub profile: u8,
@@ -2440,6 +2489,44 @@ a3 ff 00 01 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 5d
 
     fn frame(base64: &str) -> Base64HexBytes {
         serde_json::from_value(serde_json::Value::String(base64.to_string())).unwrap()
+    }
+
+    #[test]
+    fn music_style_frames() {
+        let bytes = |command: SetMusicStyle| {
+            Base64HexBytes::encode_for_sku("Generic:Light", &command)
+                .unwrap()
+                .0
+                 .0
+        };
+        // Cover with automatic colours, as the H2800 took it
+        let cover = bytes(SetMusicStyle {
+            style: 0xa4,
+            sensitivity: 100,
+            parameter: 0x01,
+            colour: None,
+        });
+        assert_eq!(cover.len(), 20);
+        assert_eq!(cover[..8], [0x33, 0x05, 0x13, 0xa4, 0x64, 0x01, 0x00, 0x00]);
+        // Energic in green only
+        let green = bytes(SetMusicStyle {
+            style: 0x53,
+            sensitivity: 100,
+            parameter: 0x01,
+            colour: Some([0x00, 0xff, 0x00]),
+        });
+        assert_eq!(
+            green[..10],
+            [0x33, 0x05, 0x13, 0x53, 0x64, 0x01, 0x01, 0x00, 0xff, 0x00]
+        );
+        assert!(Base64HexBytes::encode_for_sku(
+            "Generic:Light",
+            &SetMusicStyle {
+                sensitivity: 101,
+                ..Default::default()
+            }
+        )
+        .is_err());
     }
 
     #[test]

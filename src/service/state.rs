@@ -2250,6 +2250,28 @@ impl State {
         music_color: Option<DeviceColor>,
     ) -> anyhow::Result<()> {
         // TODO: some plumbing to maintain offline scene controls for preferred-LAN control
+        if let Some(style) = device.lan_music_style(scene) {
+            // Read fresh, as the Platform API path below does
+            let sensitivity = self
+                .device_music_sensitivity(&device.id)
+                .await
+                .unwrap_or_else(|| device.music_sensitivity());
+            match self
+                .send_music_style_over_lan(device, style, sensitivity, music_color)
+                .await
+            {
+                Ok(()) => {
+                    self.device_mut(&device.sku, &device.id)
+                        .await
+                        .set_active_scene(Some(scene));
+                    return Ok(());
+                }
+                Err(err) => {
+                    log::info!("Not over LAN: {err:#}; using the Platform API for {device}");
+                }
+            }
+        }
+
         if device.scene_goes_over_lan_first(scene) {
             if let Some(lan_dev) = &device.lan_device {
                 let sent = tokio::time::timeout(
@@ -2323,6 +2345,65 @@ impl State {
         }
 
         anyhow::bail!("Unable to set scene for {device}");
+    }
+
+    /// Switches a light to a music style with the `33 05 13` frame over LAN,
+    /// with automatic colours, or one colour when `colour` is given
+    async fn send_music_style_over_lan(
+        &self,
+        device: &Device,
+        style: &crate::music::MusicStyle,
+        sensitivity: u8,
+        colour: Option<DeviceColor>,
+    ) -> anyhow::Result<()> {
+        let lan_dev = device
+            .lan_device
+            .as_ref()
+            .with_context(|| format!("{device} is not on the LAN"))?;
+        let command = crate::ble::SetMusicStyle {
+            style: style.profile,
+            sensitivity: sensitivity.min(100),
+            parameter: style.lan_parameter,
+            colour: colour.map(|c| [c.r, c.g, c.b]),
+        };
+        let encoded = Base64HexBytes::encode_for_sku("Generic:Light", &command)?.base64();
+        log::info!(
+            "Using LAN API to set {device} to music style {} (sensitivity {sensitivity})",
+            style.name
+        );
+        lan_dev.send_real(encoded).await
+    }
+
+    /// A new music sensitivity takes effect at once where the light plays a
+    /// style it can be switched to over LAN: the style is sent again with it,
+    /// with automatic colours. `Ok(false)` when nothing was sent.
+    pub async fn resend_music_style_with_sensitivity(
+        &self,
+        device_id: &str,
+        sensitivity: u8,
+    ) -> anyhow::Result<bool> {
+        let Some(device) = self.device_by_id(device_id).await else {
+            return Ok(false);
+        };
+        let permit = self.acquire_device_update_permit(&device).await?;
+        // Read again under the permit: a command that held it may have
+        // replaced the style (a scene, a colour) or switched the light off
+        let Some(device) = self.device_by_id(device_id).await else {
+            return Ok(false);
+        };
+        let on = device.device_state().map(|s| s.on) == Some(true);
+        let Some(style) = device
+            .active_scene_name()
+            .and_then(|effect| device.lan_music_style(effect))
+            .filter(|_| on)
+        else {
+            return Ok(false);
+        };
+        let sent = self
+            .send_music_style_over_lan(&device, style, sensitivity, None)
+            .await;
+        drop(permit);
+        sent.map(|()| true)
     }
 
     /// Program music mode with a caller-chosen palette. LAN-only: the
@@ -3909,6 +3990,115 @@ mod tests {
                 wifi_version_soft: String::new(),
             });
         (state, sock)
+    }
+
+    #[tokio::test]
+    async fn a_music_effect_goes_over_lan_and_a_new_sensitivity_follows_it() {
+        const ID: &str = "H2:80:00:MU:SI:C0:00:01";
+        let (state, sock) = h2800_on_loopback(ID).await;
+        // The lamp is on
+        state
+            .device_mut("H2800", ID)
+            .await
+            .set_lan_device_status(LanDeviceStatus {
+                on: true,
+                brightness: 100,
+                color: DeviceColor { r: 0, g: 0, b: 0 },
+                color_temperature_kelvin: 0,
+                ..Default::default()
+            });
+        let device = state.device_by_id(ID).await.unwrap();
+        let frame = |style: u8, sensitivity: u8, parameter: u8| {
+            Base64HexBytes::encode_for_sku(
+                "Generic:Light",
+                &crate::ble::SetMusicStyle {
+                    style,
+                    sensitivity,
+                    parameter,
+                    colour: None,
+                },
+            )
+            .unwrap()
+            .base64()
+        };
+
+        state
+            .device_set_scene_with_music_color(&device, "Music: Rolling", None)
+            .await
+            .unwrap();
+        // The default sensitivity, and the parameter byte of Rolling
+        assert_eq!(recv_lan_pt_real(&sock).await, frame(0x32, 100, 0x0b));
+        assert_eq!(
+            state.device_by_id(ID).await.unwrap().active_scene_name(),
+            Some("Music: Rolling")
+        );
+
+        assert!(state
+            .resend_music_style_with_sensitivity(ID, 40)
+            .await
+            .unwrap());
+        assert_eq!(recv_lan_pt_real(&sock).await, frame(0x32, 40, 0x0b));
+
+        // With a scene playing, a new sensitivity sends nothing
+        state
+            .device_mut("H2800", ID)
+            .await
+            .set_active_scene(Some("Neon City"));
+        assert!(!state
+            .resend_music_style_with_sensitivity(ID, 60)
+            .await
+            .unwrap());
+        assert_no_datagram(&sock).await;
+
+        // With the lamp off, nothing either
+        state
+            .device_mut("H2800", ID)
+            .await
+            .set_active_scene(Some("Music: Rolling"));
+        state
+            .device_mut("H2800", ID)
+            .await
+            .set_lan_device_status(LanDeviceStatus {
+                on: false,
+                brightness: 100,
+                color: DeviceColor { r: 0, g: 0, b: 0 },
+                color_temperature_kelvin: 0,
+                ..Default::default()
+            });
+        assert!(!state
+            .resend_music_style_with_sensitivity(ID, 60)
+            .await
+            .unwrap());
+        assert_no_datagram(&sock).await;
+    }
+
+    #[tokio::test]
+    async fn a_music_effect_with_a_colour_goes_over_lan_with_that_colour() {
+        const ID: &str = "H2:80:00:MU:SI:C0:00:02";
+        let (state, sock) = h2800_on_loopback(ID).await;
+        let device = state.device_by_id(ID).await.unwrap();
+        state
+            .device_set_scene_with_music_color(
+                &device,
+                "Music: Energic",
+                Some(DeviceColor { r: 0, g: 255, b: 0 }),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            recv_lan_pt_real(&sock).await,
+            Base64HexBytes::encode_for_sku(
+                "Generic:Light",
+                &crate::ble::SetMusicStyle {
+                    style: 0x53,
+                    sensitivity: 100,
+                    parameter: 0x01,
+                    colour: Some([0, 255, 0]),
+                },
+            )
+            .unwrap()
+            .base64()
+        );
     }
 
     async fn assert_no_datagram(sock: &tokio::net::UdpSocket) {
