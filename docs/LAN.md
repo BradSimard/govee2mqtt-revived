@@ -134,9 +134,10 @@ off does not. The colour temperature of the desk light is shown only after the
 bridge has set it, because the lamp does not report it. A change made in the
 Govee app can take a while to show in Home Assistant.
 
-A desk light change during a scene starts that scene again over LAN about a
-second later, from its beginning. A colour zone change or any other command in
-that second cancels the restart.
+A desk light change during a scene or a music style starts it again over LAN
+about a second later, a scene from its beginning, a music style with automatic
+colours. A colour zone change or any other command in that second cancels the
+restart.
 
 A scene picked in Home Assistant goes over LAN, where it shows in about a
 second, and the lamp then reports which scene it plays, so its name comes back
