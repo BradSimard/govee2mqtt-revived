@@ -126,6 +126,15 @@ fn build_music_mode_payload(
     });
     if let Some(rgb) = settings.rgb {
         payload["rgb"] = json!(rgb.min(0x00ff_ffff));
+    } else if cap
+        .struct_field_by_name("rgb")
+        .is_some_and(|field| field.required)
+    {
+        // Some devices (the H2800, for one) declare `rgb` required and answer
+        // "Missing parameter" without it, even with `autoColor` on. With
+        // `autoColor: 1` the value is not used: the device keeps choosing
+        // its own colours.
+        payload["rgb"] = json!(0);
     }
     Some(payload)
 }
@@ -2089,6 +2098,44 @@ pub(crate) mod test {
         .expect("Rhythm is a style in the fixture");
 
         assert_eq!(payload["rgb"], 0x00ff_ffff);
+    }
+
+    /// The H6601 declares `rgb` required, like the H2800, whose Platform API
+    /// answers "Missing parameter" without it
+    #[test]
+    fn music_payload_sends_a_required_rgb_with_auto_color() {
+        let resp: GetDevicesResponse = from_json(LIST_DEVICES_EXAMPLE).unwrap();
+        let device = resp
+            .data
+            .iter()
+            .find(|d| d.sku == "H6601")
+            .expect("fixture has an H6601");
+        let cap = device
+            .capability_by_instance("musicMode")
+            .expect("H6601 has musicMode");
+        let style = cap
+            .music_mode_options()
+            .and_then(|options| options.first())
+            .map(|option| option.name.clone())
+            .expect("H6601 has a music style");
+
+        let payload = build_music_mode_payload(cap, &style, MusicModeSettings::default())
+            .expect("a style of the device");
+        assert_eq!(payload["autoColor"], 1);
+        assert_eq!(payload["rgb"], 0);
+
+        // A colour that is given still wins
+        let payload = build_music_mode_payload(
+            cap,
+            &style,
+            MusicModeSettings {
+                sensitivity: 100,
+                rgb: Some(0x123456),
+            },
+        )
+        .expect("a style of the device");
+        assert_eq!(payload["autoColor"], 0);
+        assert_eq!(payload["rgb"], 0x123456);
     }
 
     #[test]

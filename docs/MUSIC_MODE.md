@@ -36,6 +36,10 @@ The colour makes the bridge send `autoColor: 0`; omitting it sends
 `autoColor: 1` and lets the device choose colours. This path needs no opt-in,
 but it carries only one colour. Use the LAN command below for a real palette.
 
+A device that declares `rgb` required (the H2800, for one) gets `rgb: 0` with
+`autoColor: 1`, which it does not use: without the field Govee refuses the
+command with "Missing parameter".
+
 ## Enabling it (opt-in)
 
 The topic only acts when the bridge runs with:
