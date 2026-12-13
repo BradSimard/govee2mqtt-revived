@@ -1571,6 +1571,12 @@ pub fn query_button_indicator() -> Base64HexBytes {
     Base64HexBytes::with_bytes(vec![0xaa, 0x48])
 }
 
+/// Query frame for the gradient state (`aa a3`). An H2800 answers
+/// `aa a3 <on>` in any mode, also during a scene.
+pub fn query_gradient_state() -> Base64HexBytes {
+    Base64HexBytes::with_bytes(vec![0xaa, 0xa3])
+}
+
 /// Query frame for H2800 Motion Mode / mmWave radar config (`aa 47 01`).
 pub fn query_h2800_radar_config() -> Base64HexBytes {
     Base64HexBytes::with_bytes(vec![0xaa, 0x47, 0x01])
