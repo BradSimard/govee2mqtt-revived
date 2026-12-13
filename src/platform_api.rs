@@ -458,16 +458,7 @@ impl GoveeApiClient {
             .get_scene_caps(device)
             .await
             .context("list_scene_names: get_scene_caps")?;
-        for cap in caps {
-            match &cap.parameters {
-                Some(DeviceParameters::Enum { options }) => {
-                    for opt in options {
-                        result.push(opt.name.to_string());
-                    }
-                }
-                _ => anyhow::bail!("list_scene_names: unexpected type {cap:#?}"),
-            }
-        }
+        result.extend(offered_scene_names(&caps)?);
 
         // Add in music modes
         if let Some(cap) = device.capability_by_instance("musicMode") {
@@ -1596,9 +1587,76 @@ impl GoveeApiClient {
     }
 }
 
+/// The scene names to offer, in the order of `caps`. A name whose `paramId`
+/// an earlier name already stands for is left out: the scene library names a
+/// scene with variants ("Aurora") by its first variant, which the Platform API
+/// offers under its own name ("Aurora-A"). The capabilities keep it, so a
+/// command that uses it still works.
+fn offered_scene_names(caps: &[DeviceCapability]) -> anyhow::Result<Vec<String>> {
+    let mut names = vec![];
+    let mut param_ids = std::collections::HashSet::new();
+    for cap in caps {
+        let Some(DeviceParameters::Enum { options }) = &cap.parameters else {
+            anyhow::bail!("list_scene_names: unexpected type {cap:#?}");
+        };
+        for opt in options {
+            // Empty is a no-scene state, not a scene: it stands for nothing
+            if opt.name.is_empty() {
+                continue;
+            }
+            if let Some(param_id) = opt.value.get("paramId").and_then(JsonValue::as_u64) {
+                if !param_ids.insert(param_id) {
+                    continue;
+                }
+            }
+            names.push(opt.name.to_string());
+        }
+    }
+    Ok(names)
+}
+
 #[cfg(test)]
 pub(crate) mod test {
     use super::*;
+
+    /// The scene library's "Aurora" is the Platform API's "Aurora-A": only
+    /// the Platform API's name is offered. Options without a paramId (DIY
+    /// scenes) are all kept.
+    #[test]
+    fn a_library_name_for_a_variant_already_offered_is_left_out() {
+        let cap = |instance: &str, options: serde_json::Value| -> DeviceCapability {
+            serde_json::from_value(serde_json::json!({
+                "type": "devices.capabilities.dynamic_scene",
+                "instance": instance,
+                "parameters": {"dataType": "ENUM", "options": options},
+            }))
+            .unwrap()
+        };
+        let caps = [
+            cap(
+                "lightScene",
+                serde_json::json!([
+                    {"name": "Aurora-A", "value": {"id": 1, "paramId": 44199}},
+                    {"name": "Aurora-B", "value": {"id": 1, "paramId": 44257}},
+                ]),
+            ),
+            cap(
+                "diyScene",
+                serde_json::json!([{"name": "Mine", "value": 7}]),
+            ),
+            cap(
+                "lightScene",
+                serde_json::json!([
+                    {"name": "Aurora", "value": {"id": 9, "paramId": 44199}},
+                    {"name": "Neon City", "value": {"id": 3, "paramId": 44189}},
+                ]),
+            ),
+        ];
+        assert_eq!(
+            offered_scene_names(&caps).unwrap(),
+            ["Aurora-A", "Aurora-B", "Mine", "Neon City"]
+        );
+    }
 
     #[test]
     fn a_snapshot_does_not_stand_in_for_a_scene_of_the_same_name() {
