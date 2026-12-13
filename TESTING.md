@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the forty-third pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A light whose scenes have -A and -B variants | Open its effect list, and run any automation that names the plain scene | Whether a name you used has gone, and whether the automation still plays it |
+
 New in the forty-second pre-release:
 
 | You have | Try | Tell us |

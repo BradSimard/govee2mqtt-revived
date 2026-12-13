@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): forty-second pre-release
+# Govee to MQTT (Revived): forty-third pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,17 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the forty-second pre-release
+
+* **Duplicate scene names are gone from the effect list.** Where Govee's scene
+  library and its cloud API name the same scene variant differently, only the
+  cloud API's name is offered, as in the Govee app. On the H2800 this removes
+  "Aurora", which played "Aurora-A". An automation that sets a light's effect
+  to a removed name still plays it. **If you use the Allowed Effects setting**
+  and list such a name, change it to the variant's name, such as "Aurora-A", or
+  it will drop out of your list. From [infy1995](https://github.com/infy1995)
+  ([pull request 32](https://github.com/fleshinachair/govee2mqtt-revived/pull/32)).
 
 ## New since the forty-first pre-release
 

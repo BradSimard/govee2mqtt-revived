@@ -1,5 +1,11 @@
 # Changelog
 
+## Forty-third pre-release
+
+- Duplicate scene names such as "Aurora" (the same as "Aurora-A") are no longer in the effect list. If your Allowed Effects setting names one, use the variant's name
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Forty-second pre-release
 
 - H2800: scenes are sent over the local network first, with the cloud as the fallback (tried by its author on one lamp)

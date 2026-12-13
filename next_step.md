@@ -15,7 +15,17 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 ---
 
-## Status: forty-second pre-release
+## Status: forty-third pre-release
+
+On 2026-12-13: merged fork PR 32 (infy1995; the third commit of PR 31, which
+drops duplicate scene names from effect lists). An automation that names a
+removed scene still plays it; an Allowed Effects entry for it does not.
+Commented on wez#767 and wez#771 (diy-scenes "devices not exist"). Open:
+wez#773 unread; weekly Watch Extended first run 2026-12-14.
+
+---
+
+## Earlier status: forty-second pre-release
 
 On 2026-12-12: merged the first two commits of fork PR 31 (infy1995; H2800
 scenes over the local network first, and the scene variant lookup). The third
