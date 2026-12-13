@@ -677,6 +677,43 @@ impl Device {
                 *slot = Some(color);
             }
         }
+        // Only a zone this page reports: another page leaves an older colour
+        // in place, which must not undo a kelvin the bridge has set since
+        let reported: Vec<u32> = report.positions().map(|(position, _)| position).collect();
+        self.read_white_zone_kelvins(&reported);
+    }
+
+    /// A white zone's colour temperature, read from the colour the device
+    /// reports for it, so a change made in the Govee app shows too. A value
+    /// within 50 K is kept: the bridge may have set one between the
+    /// measured steps.
+    fn read_white_zone_kelvins(&mut self, reported: &[u32]) {
+        for zone in self.zone_lights() {
+            if !reported.contains(&zone.first) {
+                continue;
+            }
+            let crate::service::quirks::ZoneLightKind::White {
+                reported_colours, ..
+            } = zone.kind
+            else {
+                continue;
+            };
+            let Some(color) = self.segment_color(zone.first) else {
+                continue;
+            };
+            let Some(kelvin) = crate::service::quirks::kelvin_from_reported_colour(
+                reported_colours,
+                [color.r, color.g, color.b],
+            ) else {
+                continue;
+            };
+            if self
+                .zone_kelvin(zone.slug)
+                .is_none_or(|known| known.abs_diff(kelvin) > 50)
+            {
+                self.set_zone_kelvin(zone.slug, kelvin);
+            }
+        }
     }
 
     /// Records a colour the bridge set. A position not seen yet gets full brightness.
@@ -2959,6 +2996,51 @@ mod test {
         let mut other = Device::new("H607C", "AA:BB:CC:DD:EE:FF:42:2A");
         other.set_lan_device(lan_device("H607C"));
         assert!(other.lan_music_style("Music: Rhythm").is_none());
+    }
+
+    /// The desk's colour temperature follows the colour the lamp reports for it
+    #[test]
+    fn desk_kelvin_is_read_from_the_reported_colour() {
+        let mut device = Device::new("H2800", "AA:BB:CC:DD:EE:FF:42:2A");
+        // Page 5 holds positions 16 to 19; the desk is position 16
+        let page = |r, g, b| NotifySegmentColors {
+            page: 5,
+            segments: [
+                SegmentColor {
+                    brightness: 50,
+                    r,
+                    g,
+                    b,
+                },
+                SegmentColor::default(),
+                SegmentColor::default(),
+                SegmentColor::default(),
+            ],
+        };
+        device.set_segment_colors(&page(0xff, 0xc9, 0x87));
+        assert_eq!(device.zone_kelvin("desk"), Some(3500));
+
+        // A value the bridge set between two steps stays
+        device.set_zone_kelvin("desk", 3456);
+        device.set_segment_colors(&page(0xff, 0xc9, 0x87));
+        assert_eq!(device.zone_kelvin("desk"), Some(3456));
+
+        // A colour that is no desk white changes nothing
+        device.set_segment_colors(&page(0xff, 0x00, 0x00));
+        assert_eq!(device.zone_kelvin("desk"), Some(3456));
+
+        // A change made in the Govee app
+        device.set_segment_colors(&page(0xff, 0xd5, 0xa1));
+        assert_eq!(device.zone_kelvin("desk"), Some(4000));
+
+        // The bridge sets 5000 K; a page without the desk leaves it alone,
+        // though the desk's stored colour still reads as 4000 K
+        device.set_zone_kelvin("desk", 5000);
+        device.set_segment_colors(&NotifySegmentColors {
+            page: 1,
+            segments: [SegmentColor::default(); 4],
+        });
+        assert_eq!(device.zone_kelvin("desk"), Some(5000));
     }
 
     /// The first status report can come before the Platform API's device list
