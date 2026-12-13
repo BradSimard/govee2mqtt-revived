@@ -66,6 +66,15 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the forty-fourth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| H2800 over the local network | Switch the lamp off, then pick a `Music:` effect, and separately a scene | Whether the lamp turns on and shows it |
+| H2800 over the local network | While a music style plays, move the Music Sensitivity slider | Whether the lamp responds at once |
+| A light with music styles and a Govee account login | Pick a style in the Govee app | Your model, and whether Home Assistant shows the right style |
+| H6601, H605C or H7055 | Pick a `Music:` effect in Home Assistant | Whether the lamp switches |
+
 New in the forty-third pre-release:
 
 | You have | Try | Tell us |

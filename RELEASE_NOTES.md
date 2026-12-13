@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): forty-third pre-release
+# Govee to MQTT (Revived): forty-fourth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,28 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the forty-third pre-release
+
+* **`Music:` effects work on the H2800.** Govee refused them with "Missing
+  parameter" unless a colour was given. A light that declares the colour
+  required now gets a placeholder, and keeps choosing its own colours. The
+  H6601, H605C and H7055 declare it too, but were not tried
+  ([pull request 33](https://github.com/fleshinachair/govee2mqtt-revived/pull/33)).
+* **Home Assistant shows the music style a light is playing**, also when it was
+  picked in the Govee app. This needs a Govee account login, and works on the
+  H2800, and on the H607C, H6020, H60B0, H60B2, H7025, H61E5 and H8057 where
+  the style names match; only the H2800 was tried
+  ([pull request 34](https://github.com/fleshinachair/govee2mqtt-revived/pull/34)).
+* **H2800: music styles switch over the local network**, at once, with the
+  Music Sensitivity applied, including Sway, which did not switch through
+  Govee's cloud. Moving the **Music Sensitivity** slider while a style plays
+  now takes effect immediately, and returns the style to its own colours.
+  Tried by its author on one H2800. Selecting a style while the lamp is off has
+  not been reported on
+  ([pull request 35](https://github.com/fleshinachair/govee2mqtt-revived/pull/35)).
+
+All three are from [infy1995](https://github.com/infy1995).
 
 ## New since the forty-second pre-release
 

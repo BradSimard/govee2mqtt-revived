@@ -15,7 +15,17 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 ---
 
-## Status: forty-third pre-release
+## Status: forty-fourth pre-release
+
+On 2026-12-13: merged fork PRs 33, 34 and 35 (infy1995; required rgb for music
+effects, music style named from the lamp's report, H2800 styles over LAN with a
+live sensitivity). Untested: whether an H2800 that is off wakes when an effect
+(music or scene) is sent over LAN, as effects send no separate power-on. Open:
+wez#773 unread; weekly Watch Extended first run 2026-12-14.
+
+---
+
+## Earlier status: forty-third pre-release
 
 On 2026-12-13: merged fork PR 32 (infy1995; the third commit of PR 31, which
 drops duplicate scene names from effect lists). An automation that names a

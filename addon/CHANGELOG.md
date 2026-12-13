@@ -1,5 +1,13 @@
 # Changelog
 
+## Forty-fourth pre-release
+
+- Music effects no longer fail on lights that require a colour, such as the H2800
+- The music style picked in the Govee app is now shown in Home Assistant (needs a Govee account login)
+- H2800: music styles switch over the local network, and the Music Sensitivity slider takes effect at once (tried by its author on one lamp)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Forty-third pre-release
 
 - Duplicate scene names such as "Aurora" (the same as "Aurora-A") are no longer in the effect list. If your Allowed Effects setting names one, use the variant's name
