@@ -441,29 +441,7 @@ impl State {
         let needs_status_snapshot =
             device.lan_device.is_some() && device.zone_status_hydration_needed();
 
-        let mut extra_queries = Vec::new();
-        if device.supports_hardware_settings() {
-            if device.hardware_settings.power_memory.is_none()
-                || !device.hardware_settings.power_memory_confirmed
-            {
-                extra_queries.extend(crate::ble::query_power_memory().base64());
-            }
-            if device.hardware_settings.brightness_pref.is_none()
-                || !device.hardware_settings.brightness_pref_confirmed
-            {
-                extra_queries.extend(crate::ble::query_brightness_pref().base64());
-            }
-            if device.hardware_settings.button_indicator.is_none()
-                || !device.hardware_settings.button_indicator_confirmed
-            {
-                extra_queries.extend(crate::ble::query_button_indicator().base64());
-            }
-            if device.hardware_settings.radar_config.is_none()
-                || !device.hardware_settings.radar_config_confirmed
-            {
-                extra_queries.extend(crate::ble::query_h2800_radar_config().base64());
-            }
-        }
+        let extra_queries = pt_real_readback_queries(device);
 
         if (!needs_status_snapshot && extra_queries.is_empty()) || !device.pt_real_status_poll_due()
         {
@@ -2533,6 +2511,44 @@ const MODE_CHANGE_SETTLE: Duration = Duration::from_secs(3);
 /// which is how the bridge sets scenes first. A library scene with this code
 /// is not named from a report: the light may be playing any scene.
 const PLATFORM_API_SCENE_CODE: u16 = 100;
+
+/// The `ptReal` registers to ask a device for, because their state is
+/// unknown or not confirmed: hardware settings, and the gradient
+fn pt_real_readback_queries(device: &Device) -> Vec<String> {
+    let mut queries = Vec::new();
+    if device.supports_hardware_settings() {
+        if device.hardware_settings.power_memory.is_none()
+            || !device.hardware_settings.power_memory_confirmed
+        {
+            queries.extend(crate::ble::query_power_memory().base64());
+        }
+        if device.hardware_settings.brightness_pref.is_none()
+            || !device.hardware_settings.brightness_pref_confirmed
+        {
+            queries.extend(crate::ble::query_brightness_pref().base64());
+        }
+        if device.hardware_settings.button_indicator.is_none()
+            || !device.hardware_settings.button_indicator_confirmed
+        {
+            queries.extend(crate::ble::query_button_indicator().base64());
+        }
+        if device.hardware_settings.radar_config.is_none()
+            || !device.hardware_settings.radar_config_confirmed
+        {
+            queries.extend(crate::ble::query_h2800_radar_config().base64());
+        }
+    }
+    // The status report carries the gradient only while the light shows
+    // plain colours (`aa 05 15 <on>`); during a scene or music it is missing,
+    // and asking for the status again never brings it. `aa a3` is answered
+    // in any mode (seen on an H2800).
+    if device.supports_zone_toggles()
+        && (device.gradient_state.is_none() || !device.gradient_state_confirmed)
+    {
+        queries.extend(crate::ble::query_gradient_state().base64());
+    }
+    queries
+}
 
 /// How long a scene that goes over LAN first may wait for the scene library
 /// before the Platform API takes over
@@ -4667,6 +4683,27 @@ mod tests {
                 .is_err(),
             "H1270 must emit zero LAN UDP packets for element toggles"
         );
+    }
+
+    /// A gradient that is unknown, or not confirmed, is asked for directly
+    #[test]
+    fn an_unknown_gradient_is_asked_for() {
+        let gradient = crate::ble::query_gradient_state().base64();
+        let asks_gradient = |device: &Device| pt_real_readback_queries(device).ends_with(&gradient);
+
+        let mut device = Device::new("H2800", "H2:80:00:GR:AD:00:00:01");
+        assert!(asks_gradient(&device));
+        device.set_gradient_state(true);
+        assert!(
+            asks_gradient(&device),
+            "an optimistic write is not confirmed"
+        );
+        device.set_gradient_state_from_iot(true);
+        assert!(!asks_gradient(&device));
+
+        // A model without zone toggles is not asked
+        let other = Device::new("H6061", "H2:80:00:GR:AD:00:00:02");
+        assert!(!asks_gradient(&other));
     }
 
     #[tokio::test]
