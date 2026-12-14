@@ -573,9 +573,30 @@ impl State {
         device: &LanDevice,
         acceptor: F,
     ) -> anyhow::Result<()> {
+        self.poll_lan_api_resending(device, None, acceptor).await
+    }
+
+    /// Switches a lamp on or off over LAN and waits until its status agrees,
+    /// sending again while it does not: a lost packet would leave it as it was
+    async fn send_lan_power(self: &Arc<Self>, device: &LanDevice, on: bool) -> anyhow::Result<()> {
+        device.send_turn(on).await?;
+        self.poll_lan_api_resending(device, Some(on), |status| status.on == on)
+            .await
+    }
+
+    /// Waits for a status that `acceptor` takes. With `turn`, the power
+    /// command was just sent and is repeated while the status disagrees
+    async fn poll_lan_api_resending<F: Fn(&LanDeviceStatus) -> bool>(
+        self: &Arc<Self>,
+        device: &LanDevice,
+        turn: Option<bool>,
+        acceptor: F,
+    ) -> anyhow::Result<()> {
         match self.get_lan_client().await {
             Some(client) => {
                 let deadline = Instant::now() + Duration::from_secs(5);
+                let mut sends = 1;
+                let mut sent = Instant::now();
                 while Instant::now() <= deadline {
                     let status = client.query_status(device).await?;
                     let accepted = (acceptor)(&status);
@@ -584,6 +605,14 @@ impl State {
                         .set_lan_device_status(status);
                     if accepted {
                         break;
+                    }
+                    if let Some(on) = turn {
+                        if power_resend_due(sends, sent.elapsed()) {
+                            log::info!("{device:?} has not taken the power command; sending again");
+                            device.send_turn(on).await?;
+                            sends += 1;
+                            sent = Instant::now();
+                        }
                     }
                     sleep(Duration::from_millis(100)).await;
                 }
@@ -635,8 +664,7 @@ impl State {
 
         if let Some(lan_dev) = &device.lan_device {
             log::info!("Using LAN API to set {device} light power state");
-            lan_dev.send_turn(on).await?;
-            self.poll_lan_api(lan_dev, |status| status.on == on).await?;
+            self.send_lan_power(lan_dev, on).await?;
             return Ok(());
         }
 
@@ -699,8 +727,7 @@ impl State {
     ) -> anyhow::Result<()> {
         if let Some(lan_dev) = &device.lan_device {
             log::info!("Using LAN API to set {device} power state");
-            lan_dev.send_turn(on).await?;
-            self.poll_lan_api(lan_dev, |status| status.on == on).await?;
+            self.send_lan_power(lan_dev, on).await?;
             return Ok(());
         }
 
@@ -2480,6 +2507,16 @@ impl State {
 /// How long to hold out for the exact value before a near one will do
 const EXACT_READ_BACK: Duration = Duration::from_secs(1);
 
+/// How often a LAN power command is sent in all, while unconfirmed
+const LAN_POWER_SENDS: u32 = 3;
+/// How long the lamp gets to confirm one before the next
+const LAN_POWER_RESEND_AFTER: Duration = Duration::from_millis(1500);
+
+/// Whether an unconfirmed power command should go out again
+fn power_resend_due(sends: u32, waited: Duration) -> bool {
+    sends < LAN_POWER_SENDS && waited >= LAN_POWER_RESEND_AFTER
+}
+
 /// Whether a value read back from a device confirms the one that was sent.
 /// Some lamps report brightness or color temperature slightly rounded, and
 /// insisting on equality holds up the next command until the wait times out.
@@ -3079,6 +3116,16 @@ mod tests {
         assert!(!reads_back(48, 50, 1, later));
         assert!(reads_back(4000, 4100, 100, later));
         assert!(!reads_back(4000, 4101, 100, later));
+    }
+
+    #[test]
+    fn an_unconfirmed_power_command_is_sent_three_times_in_all() {
+        let soon = Duration::from_millis(1400);
+        let later = Duration::from_millis(1500);
+        assert!(!power_resend_due(1, soon));
+        assert!(power_resend_due(1, later));
+        assert!(power_resend_due(2, later));
+        assert!(!power_resend_due(3, later));
     }
 
     #[test]
