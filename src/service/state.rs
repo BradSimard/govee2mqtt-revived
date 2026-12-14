@@ -2091,7 +2091,15 @@ impl State {
         let Some(lan_dev) = device.lan_device.as_ref() else {
             return Ok(());
         };
-        self.send_scene_over_lan(&device, lan_dev, name).await?;
+        match device.lan_music_style(name) {
+            // Automatic colours: a fixed colour given with the effect is not
+            // remembered
+            Some(style) => {
+                self.send_music_style_over_lan(&device, style, device.music_sensitivity(), None)
+                    .await?
+            }
+            None => self.send_scene_over_lan(&device, lan_dev, name).await?,
+        }
         self.device_mut(&device.sku, &device.id)
             .await
             .set_active_scene(Some(name));
