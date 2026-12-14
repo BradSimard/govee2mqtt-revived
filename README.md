@@ -18,7 +18,7 @@ authors are credited in the commit history.
 > tests, but most changes have not been confirmed on real hardware by this
 > fork. Take a Home Assistant backup first, and please
 > [report what breaks](#something-not-working-report-it).
-> [What changed](RELEASE_NOTES.md) · [What to test](TESTING.md) · [What is not fixed](docs/STATUS.md)
+> [What changed](RELEASE_NOTES.md) · [What to test](TESTING.md) · [What is not fixed](docs/STATUS.md) · [What 1.0 will be](docs/V1.md)
 
 ## Something not working? Report it
 
