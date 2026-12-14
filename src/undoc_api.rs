@@ -1401,13 +1401,7 @@ fn sendable_one_clicks(components: Vec<OneClickComponent>) -> Vec<ParsedOneClick
             let mut entries = vec![];
             let mut feasts = vec![];
             for rule in oc.iot_rules {
-                // DreamView / feast steps carry no IoT payload; the app
-                // starts them server-side. Keep the feast and the scene it
-                // chose, to run them through the Platform API
-                if let Some(feast) = OneClickFeast::from_rule(&rule) {
-                    feasts.push(feast);
-                    continue;
-                }
+                let feast = OneClickFeast::from_rule(&rule);
                 if let Some(topic) = rule.device_obj.topic {
                     let msgs: Vec<JsonValue> = rule
                         .rule
@@ -1417,8 +1411,13 @@ fn sendable_one_clicks(components: Vec<OneClickComponent>) -> Vec<ParsedOneClick
                         .collect();
                     if !msgs.is_empty() {
                         entries.push(ParsedOneClickEntry { topic, msgs });
+                        continue;
                     }
                 }
+                // DreamView / feast steps carry no IoT payload; the app
+                // starts them server-side. Keep the feast and the scene it
+                // chose, to run them through the Platform API
+                feasts.extend(feast);
             }
 
             result.push(ParsedOneClick {
@@ -2039,7 +2038,10 @@ mod test {
         let names: Vec<&str> = parsed.iter().map(|item| item.name.as_str()).collect();
         assert_eq!(names, ["One-Click: Room: Dream", "One-Click: Room: Lamp"]);
         assert!(parsed[0].entries.is_empty());
+        assert_eq!(parsed[0].feasts.len(), 1);
         assert_eq!(parsed[1].entries.len(), 1);
+        // A step with a message to send is sent, not run as a DreamView one
+        assert!(parsed[1].feasts.is_empty());
         assert_eq!(
             parsed[1].entries[0].msgs,
             [serde_json::json!({ "msg": {} })]

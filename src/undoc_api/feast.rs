@@ -57,7 +57,9 @@ impl FeastScene {
 }
 
 impl OneClickFeast {
-    /// Returns Some if this rule is a feast step
+    /// Returns Some if this rule is a feast step to run. A step that says
+    /// `open: 0` and names no scene is left alone: running it would switch
+    /// the feast on
     pub fn from_rule(rule: &OneClickIotRule) -> Option<Self> {
         if !rule.device_obj.is_feast || rule.device_obj.feast_id == 0 {
             return None;
@@ -67,6 +69,13 @@ impl OneClickFeast {
             .iter()
             .find(|r| r.cmd_type == FEAST_CMD_TYPE)
             .and_then(|r| FeastScene::from_cmd_val(&r.cmd_val));
+        let switches_off = rule
+            .rule
+            .iter()
+            .any(|r| r.cmd_val.get("open").and_then(JsonValue::as_u64) == Some(0));
+        if scene.is_none() && switches_off {
+            return None;
+        }
         Some(Self {
             id: rule.device_obj.feast_id,
             scene,
@@ -192,6 +201,15 @@ mod test {
                 scene: None,
             }]
         );
+    }
+
+    #[test]
+    fn a_step_that_switches_off_is_not_run() {
+        let item = feast_one_click_patched(|rule| {
+            rule["rule"][0]["cmdType"] = json!(0);
+            rule["rule"][0]["cmdVal"] = json!("{\"open\":0}");
+        });
+        assert!(item.feasts.is_empty());
     }
 
     #[test]
