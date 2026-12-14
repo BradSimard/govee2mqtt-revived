@@ -759,6 +759,107 @@ impl State {
         anyhow::bail!("Unable to set video mode for {device}: no LAN or IoT path available");
     }
 
+    /// Set the speed of a fan that only IoT describes, which also puts it in
+    /// its speed mode. See [`crate::iot_fan`].
+    pub async fn iot_fan_set_speed(
+        self: &Arc<Self>,
+        device: &Device,
+        speed: u8,
+    ) -> anyhow::Result<()> {
+        let max_speed = device
+            .iot_fan_speeds()
+            .with_context(|| format!("{device} has no IoT fan speeds"))?;
+        anyhow::ensure!(
+            (1..=max_speed).contains(&speed),
+            "fan speed {speed} is outside 1..={max_speed} for {device}"
+        );
+        let tail = device
+            .iot_fan
+            .speed_tail
+            .unwrap_or(crate::iot_fan::DEFAULT_SPEED_TAIL);
+        self.send_iot_fan_command(
+            device,
+            crate::iot_fan::set_speed_command(speed, tail),
+            &format!("fan speed -> {speed}"),
+        )
+        .await
+    }
+
+    /// Switch the oscillation of a fan that only IoT describes. See
+    /// [`crate::iot_fan`].
+    pub async fn iot_fan_set_oscillation(
+        self: &Arc<Self>,
+        device: &Device,
+        on: bool,
+    ) -> anyhow::Result<()> {
+        let block = device
+            .iot_fan
+            .oscillation
+            .or(device.iot_fan.speed_tail)
+            .unwrap_or(crate::iot_fan::DEFAULT_SPEED_TAIL);
+        self.send_iot_fan_command(
+            device,
+            crate::iot_fan::set_oscillation_command(on, block),
+            &format!("oscillation -> {on}"),
+        )
+        .await
+    }
+
+    /// Set the night light of a fan that only IoT describes. See
+    /// [`crate::iot_fan`].
+    pub async fn iot_fan_set_night_light(
+        self: &Arc<Self>,
+        device: &Device,
+        on: bool,
+        brightness: u8,
+    ) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            (1..=100).contains(&brightness),
+            "night light brightness {brightness} is outside 1..=100 for {device}"
+        );
+        self.send_iot_fan_command(
+            device,
+            crate::iot_fan::set_night_light_command(on, brightness),
+            &format!("night light -> {on}, {brightness}%"),
+        )
+        .await
+    }
+
+    /// Send a frame to a fan that only IoT describes, show its effect right
+    /// away, then ask the fan for its status to confirm it.
+    async fn send_iot_fan_command(
+        self: &Arc<Self>,
+        device: &Device,
+        command: Base64HexBytes,
+        what: &str,
+    ) -> anyhow::Result<()> {
+        let max_speed = device
+            .iot_fan_speeds()
+            .with_context(|| format!("{device} is not an IoT-only fan"))?;
+        anyhow::ensure!(
+            device.iot_api_supported(),
+            "IoT control is turned off for {device}, and it has no other way to set its {what}"
+        );
+        let (iot, entry) = self
+            .iot_device(device)
+            .await
+            .with_context(|| format!("Unable to set {device} {what}: no AWS IoT"))?;
+        log::info!("Using IoT API to set {device} {what}");
+        iot.send_real(entry, command.base64()).await?;
+
+        if let Some(frame) = crate::iot_fan::IotFanFrame::parse(command.as_bytes(), max_speed) {
+            self.device_mut(&device.sku, &device.id)
+                .await
+                .iot_fan
+                .apply(frame);
+        }
+        self.notify_of_state_change(&device.id).await.ok();
+        if let Err(err) = iot.request_status_update(entry).await {
+            log::warn!("Asking {device} for its status after setting {what}: {err:#}");
+        }
+        Ok(())
+    }
+
     pub async fn device_set_brightness(
         self: &Arc<Self>,
         device: &Device,

@@ -101,7 +101,7 @@ has not been proven.
 | Multi-outlet plugs appear as one switch | [#65](https://github.com/wez/govee2mqtt/issues/65), [#332](https://github.com/wez/govee2mqtt/issues/332), [#443](https://github.com/wez/govee2mqtt/issues/443) |
 | Tap-to-Run listed but does nothing useful | [#406](https://github.com/wez/govee2mqtt/issues/406), [#523](https://github.com/wez/govee2mqtt/issues/523), [#635](https://github.com/wez/govee2mqtt/issues/635) |
 | Govee refuses some scenes | [#582](https://github.com/wez/govee2mqtt/issues/582), [#596](https://github.com/wez/govee2mqtt/issues/596) |
-| H7105 tower fan has no controls | [#237](https://github.com/wez/govee2mqtt/issues/237), [#620](https://github.com/wez/govee2mqtt/issues/620) |
+| H7105 tower fan has no modes or timer | [#237](https://github.com/wez/govee2mqtt/issues/237), [#620](https://github.com/wez/govee2mqtt/issues/620) |
 | Water leak sensors have no readings | [#328](https://github.com/wez/govee2mqtt/issues/328), [#378](https://github.com/wez/govee2mqtt/issues/378) |
 
 ## Features not built

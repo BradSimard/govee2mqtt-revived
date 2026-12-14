@@ -4,6 +4,7 @@ use crate::hass_mqtt::button::ButtonConfig;
 use crate::hass_mqtt::climate::{TargetTemperatureEntity, AUTO_STOP_FIELD};
 use crate::hass_mqtt::event::EventConfig;
 use crate::hass_mqtt::fan::Fan;
+use crate::hass_mqtt::fan_night_light::FanNightLight;
 use crate::hass_mqtt::humidifier::Humidifier;
 use crate::hass_mqtt::instance::EntityList;
 use crate::hass_mqtt::light::DeviceLight;
@@ -219,6 +220,10 @@ pub async fn enumerate_entities_for_device(
     if matches!(d.device_type(), DeviceType::Fan | DeviceType::AirPurifier) {
         if let Some(fan) = Fan::new(d, state).await? {
             entities.add(fan);
+        }
+        // A fan the Platform API describes gets its night light from there
+        if d.is_iot_only_fan() && d.iot_api_supported() {
+            entities.add(FanNightLight::for_device(d, state)?);
         }
     }
 
@@ -458,6 +463,21 @@ mod test {
 
     async fn entity_count(device: &ServiceDevice) -> usize {
         enumerate_for_device(device).await.len()
+    }
+
+    /// The H7105 tower fan, which the Platform API does not list
+    /// (upstream wez/govee2mqtt#237): a fan and its night light, from IoT
+    #[tokio::test]
+    async fn h7105_gets_a_fan_and_a_night_light() {
+        let device = ServiceDevice::new("H7105", DEVICE_ID);
+        let entities = enumerate_for_device(&device).await;
+        let ids = entities.unique_ids();
+        for id in [
+            "gv2mqtt-AABBCCDDEEFF1122-fan",
+            "gv2mqtt-AABBCCDDEEFF1122-night-light",
+        ] {
+            assert!(ids.contains(&id), "{id} missing from {ids:?}");
+        }
     }
 
     /// The H7124 purifier this feature was built for, with its `device_type`

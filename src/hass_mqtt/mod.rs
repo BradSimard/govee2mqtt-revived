@@ -7,6 +7,7 @@ pub mod cover;
 pub mod enumerator;
 pub mod event;
 pub mod fan;
+pub mod fan_night_light;
 pub mod humidifier;
 pub mod instance;
 pub mod light;
