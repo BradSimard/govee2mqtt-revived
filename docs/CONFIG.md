@@ -101,7 +101,7 @@ multicast traffic. Try these alternatives in order:
 |CLI|ENV|App Config|Default|What it does|
 |---|---|----------|-------|------------|
 |`--broadcast-all`|`GOVEE_LAN_BROADCAST_ALL=true`|`broadcast_all`|*(off)*|Sends discovery to every network interface on your system. **Try this first** if multicast doesn't work.|
-|`--scan`|`GOVEE_LAN_SCAN=10.0.0.1,10.0.0.2`|`scan`|*(none)*|Sends discovery directly to specific device IPs. Assign your Govee devices static IPs in your router first, then list them here (comma-separated).|
+|`--scan`|`GOVEE_LAN_SCAN=10.0.0.1,192.168.10.0/24`|`scan`|*(none)*|Sends discovery directly to specific device IPs or to every host of an IPv4 subnet (comma-separated). A subnet finds devices on another subnet or VLAN without static IPs; it may be at most a /22 (1022 hosts). For single IPs, assign your Govee devices static IPs in your router first.|
 |`--no-multicast`|`GOVEE_LAN_NO_MULTICAST=true`|`no_multicast`|*(off)*|Disables the default multicast discovery. Only use this together with one of the alternatives above.|
 |`--global-broadcast`|`GOVEE_LAN_BROADCAST_GLOBAL=true`|`global_broadcast`|*(off)*|Sends discovery to 255.255.255.255. Rarely helps if multicast already fails.|
 
@@ -312,19 +312,23 @@ the style would switch the light into music mode (and power it on) as a side
 effect of moving a slider. On a light that switches music styles over LAN (the
 H2800, see [MUSIC_MODE.md](MUSIC_MODE.md)) a `Music:` effect goes over LAN with
 this value, and while the light plays such a style a slider move is sent to it
-at once.
+at once. Such a light also reports its sensitivity, so there the entity shows
+the light's own value, a change made in the Govee app included, and is known
+again soon after a restart.
 
 The value is held in memory. After a Govee2MQTT restart the entity reads as
 unknown until you set it again, and a `Music:` effect selected in the meantime
-uses the default of 100. Govee offers no way to read the current sensitivity
-back from a light, so the bridge cannot recover it.
+uses the default of 100. The Platform API offers no way to read the current
+sensitivity back from a light; only the lights described above, which report
+it themselves, have it restored.
 
 A **Clear Music Sensitivity** button ships alongside the slider and forgets the
 stored value, putting the entity back to unknown and the next `Music:` effect
 back on the default. It is a button rather than something you write to the
 slider because Home Assistant reads a number's `payload_reset` on the state
 topic and never publishes it to the command topic, so a number entity on its own
-offers no way back to unknown.
+offers no way back to unknown. On a light that reports its sensitivity (the
+H2800), the entity fills in again the next time the light reports a music style.
 
 The Platform API also accepts one fixed music colour. Send it together with the
 effect through Home Assistant's normal light service:

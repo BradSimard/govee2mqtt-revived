@@ -43,7 +43,25 @@ devices are:
 2. Enter those IPs in the `scan` field (comma-separated), e.g.
    `10.0.0.50,10.0.0.51`.
 
-### 3. Check your router settings
+### 3. Devices on another subnet or VLAN
+
+Multicast and broadcast discovery do not cross from one subnet to
+another, so devices on a separate subnet or VLAN (for example an IoT
+network) are not found, even when Home Assistant can ping them. A scan
+sent to a device directly does cross, as long as the router allows it.
+
+Enter the devices' subnet in the `scan` field, e.g. `192.168.10.0/24`
+(`GOVEE_LAN_SCAN=192.168.10.0/24` in Docker). Govee2MQTT then sends a
+discovery message to every address in it, so the devices need no static
+IPs. A subnet can be at most a /22 (1022 addresses); list several
+smaller ones if you need more. Subnets and single IPs can be mixed.
+
+Devices answer to UDP port 4002 on the Govee2MQTT host, from a
+different port than the one the scan was sent from. A firewall between
+the subnets must allow that traffic (UDP from the device subnet to port
+4002), or no reply arrives.
+
+### 4. Check your router settings
 
 - Some routers block multicast traffic between Wi-Fi and wired networks.
   Look for "multicast" or "IGMP" settings in your router's admin panel.
@@ -131,12 +149,15 @@ because the zone lights switch the same zones.
 
 A colour or brightness change ends a running scene. Switching a light on or
 off does not. The colour temperature of the desk light is shown only after the
-bridge has set it, because the lamp does not report it. A change made in the
+bridge has set it or the lamp has reported a desk colour: the lamp reports no
+kelvin, but the colour it computes from it, which the bridge maps back
+through a table measured on an H2800 (2700-6500 K in 100 K steps). A change made in the
 Govee app can take a while to show in Home Assistant.
 
-A desk light change during a scene starts that scene again over LAN about a
-second later, from its beginning. A colour zone change or any other command in
-that second cancels the restart.
+A desk light change during a scene or a music style starts it again over LAN
+about a second later, a scene from its beginning, a music style with automatic
+colours. A colour zone change or any other command in that second cancels the
+restart.
 
 A scene picked in Home Assistant goes over LAN, where it shows in about a
 second, and the lamp then reports which scene it plays, so its name comes back

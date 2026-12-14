@@ -19,7 +19,8 @@ use crate::hass_mqtt::select::{
 use crate::hass_mqtt::sensor::{
     BatterySensor, CapabilitySensor, DeviceStatusDiagnostic, EnergyMonitoringSensor,
     GlobalFixedDiagnostic, KettleHeatingState, KettleKeepWarmRemaining, KettlePlacedOnBase,
-    SceneInfoSensor, ENERGY_MONITORING_READINGS,
+    RiceCookerProgramSensor, RiceCookerSetTemperatureSensor, SceneInfoSensor,
+    ENERGY_MONITORING_READINGS,
 };
 use crate::hass_mqtt::switch::{AutoStopSwitch, CapabilitySwitch};
 use crate::hass_mqtt::work_mode::ParsedWorkMode;
@@ -239,6 +240,17 @@ pub async fn enumerate_entities_for_device(
         entities.add(KettlePlacedOnBase::new(d, state));
         entities.add(KettleHeatingState::new(d, state));
         entities.add(KettleKeepWarmRemaining::new(d, state));
+    }
+
+    // Rice cookers (H7180) never appear in the Platform API, so their
+    // read-only state sensors are declared from the quirk identity
+    // rather than from capability metadata. The values come from the
+    // device's account-topic reports; see the rice cooker codecs in
+    // ble.rs. No write controls: the command direction has never been
+    // captured.
+    if matches!(d.device_type(), DeviceType::Other(ref t) if t == "devices.types.rice_cooker") {
+        entities.add(RiceCookerProgramSensor::new(d, state));
+        entities.add(RiceCookerSetTemperatureSensor::new(d, state).await);
     }
 
     if d.device_type() != DeviceType::Light {

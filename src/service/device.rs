@@ -1,8 +1,8 @@
 use crate::ble::{
     ButtonIndicatorConfig, H2800RadarConfig, LightModeReport, NotifyElementState,
     NotifyEnergyMonitoring, NotifyHumidifierNightlightParams, NotifyKettleBaseStatus,
-    NotifyKettleHeatingState, NotifyKettleKeepWarm, NotifySegmentColors, NotifyZoneState,
-    SegmentColor, ZoneToggle,
+    NotifyKettleHeatingState, NotifyKettleKeepWarm, NotifyRiceCookerProgramParams,
+    NotifySegmentColors, NotifyZoneState, SegmentColor, ZoneToggle,
 };
 use crate::commands::serve::POLL_INTERVAL;
 use crate::iot_fan::IotFanState;
@@ -289,6 +289,13 @@ pub struct Device {
     pub energy_counter_restored: bool,
     pub last_energy_monitoring_poll: Option<DateTime<Utc>>,
     pub last_pt_real_status_poll: Option<DateTime<Utc>>,
+
+    /// Rice cooker (H7180) state decoded from its account-topic
+    /// multiSync reports; see the rice cooker codecs in ble.rs.
+    /// `rice_cooker_program` is `Some(0)` in standby.
+    pub rice_cooker_program: Option<u8>,
+    pub rice_cooker_phase: Option<u8>,
+    pub rice_cooker_params: Option<NotifyRiceCookerProgramParams>,
 
     pub last_polled: Option<DateTime<Utc>>,
 
@@ -680,6 +687,43 @@ impl Device {
                 *slot = Some(color);
             }
         }
+        // Only a zone this page reports: another page leaves an older colour
+        // in place, which must not undo a kelvin the bridge has set since
+        let reported: Vec<u32> = report.positions().map(|(position, _)| position).collect();
+        self.read_white_zone_kelvins(&reported);
+    }
+
+    /// A white zone's colour temperature, read from the colour the device
+    /// reports for it, so a change made in the Govee app shows too. A value
+    /// within 50 K is kept: the bridge may have set one between the
+    /// measured steps.
+    fn read_white_zone_kelvins(&mut self, reported: &[u32]) {
+        for zone in self.zone_lights() {
+            if !reported.contains(&zone.first) {
+                continue;
+            }
+            let crate::service::quirks::ZoneLightKind::White {
+                reported_colours, ..
+            } = zone.kind
+            else {
+                continue;
+            };
+            let Some(color) = self.segment_color(zone.first) else {
+                continue;
+            };
+            let Some(kelvin) = crate::service::quirks::kelvin_from_reported_colour(
+                reported_colours,
+                [color.r, color.g, color.b],
+            ) else {
+                continue;
+            };
+            if self
+                .zone_kelvin(zone.slug)
+                .is_none_or(|known| known.abs_diff(kelvin) > 50)
+            {
+                self.set_zone_kelvin(zone.slug, kelvin);
+            }
+        }
     }
 
     /// Records a colour the bridge set. A position not seen yet gets full brightness.
@@ -991,6 +1035,24 @@ impl Device {
         self.iot_fan_speeds().is_some() && self.http_device_info.is_none()
     }
 
+    pub fn set_rice_cooker_program(&mut self, program: u8) {
+        if self.rice_cooker_program != Some(program) {
+            // A program change invalidates the phase until the next
+            // AA 19 report for the new program arrives.
+            self.rice_cooker_phase = None;
+        }
+        self.rice_cooker_program.replace(program);
+    }
+
+    pub fn set_rice_cooker_program_phase(&mut self, program: u8, phase: u8) {
+        self.rice_cooker_program.replace(program);
+        self.rice_cooker_phase.replace(phase);
+    }
+
+    pub fn set_rice_cooker_params(&mut self, params: NotifyRiceCookerProgramParams) {
+        self.rice_cooker_params.replace(params);
+    }
+
     pub fn set_humidifier_work_mode_and_param(&mut self, mode: u8, param: u8) {
         self.humidifier_work_mode.replace(mode);
         self.humidifier_param_by_mode.insert(mode, param);
@@ -1064,10 +1126,14 @@ impl Device {
     }
 
     pub fn set_http_device_info(&mut self, info: HttpDeviceInfo) {
-        self.http_device_info.replace(info);
+        let first = self.http_device_info.replace(info).is_none();
         self.last_http_device_update.replace(Utc::now());
         // A music style reported before the Platform API's styles were known
-        // can be named now
+        // can be named now. Only now: the device list is fetched again every
+        // few minutes, and an old report must not come back with it
+        if !first {
+            return;
+        }
         if let Some(report @ LightModeReport::Music { .. }) = self.reported_light_mode {
             self.apply_light_mode_report(report);
         }
@@ -1445,6 +1511,16 @@ impl Device {
         if just_commanded {
             return;
         }
+        // On a light whose styles the bridge switches over LAN, the reported
+        // sensitivity is the one the bridge writes, so the Music Sensitivity
+        // entity shows the light's own value, a change made in the Govee app
+        // included. Taken as the report arrives: applying a report again, to
+        // name its style, must not undo a value set since
+        if let LightModeReport::Music { sensitivity, .. } = report {
+            if crate::music::reports_written_sensitivity(&self.sku) && sensitivity <= 100 {
+                self.music_sensitivity = Some(sensitivity);
+            }
+        }
         self.reported_light_mode = Some(report);
         self.apply_light_mode_report(report);
     }
@@ -1467,7 +1543,7 @@ impl Device {
                     }
                 }
             },
-            LightModeReport::Music { style } => match self.offered_music_effect(style) {
+            LightModeReport::Music { style, .. } => match self.offered_music_effect(style) {
                 Some(name) => {
                     self.active_scene = Some(name);
                     self.scene_from_report = true;
@@ -2937,17 +3013,29 @@ mod test {
         let mut device = light_with_scene_codes();
         device.set_http_device_info(h2800_music_info());
 
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x53 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), Some("Music: Energic"));
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x42 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x42,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), Some("Music: MusicSurround"));
 
         // A style with no known id ends an effect named from a report
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x77 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x77,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), None);
 
         // Back to a scene
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x31 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x31,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), Some("Music: Rhythm"));
         device.set_reported_light_mode(LightModeReport::Scene(33305));
         assert_eq!(device.active_scene_name(), Some("Neon City"));
@@ -2960,7 +3048,10 @@ mod test {
         device.set_active_scene(Some("Music: Energic"));
         let_scene_command_settle(&mut device);
         // Cover is in the table, but this device does not offer it
-        device.set_reported_light_mode(LightModeReport::Music { style: 0xa4 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0xa4,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), Some("Music: Energic"));
     }
 
@@ -2981,11 +3072,114 @@ mod test {
         assert!(other.lan_music_style("Music: Rhythm").is_none());
     }
 
+    /// The H2800 reports the sensitivity the bridge writes over LAN; a model
+    /// whose report holds another slot than the Platform API's keeps the
+    /// stored value
+    #[test]
+    fn reported_music_sensitivity_fills_the_entity_where_it_is_the_written_one() {
+        let mut device = light_with_scene_codes();
+        assert_eq!(device.music_sensitivity_value(), None);
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 40,
+        });
+        assert_eq!(device.music_sensitivity_value(), Some(40));
+
+        let mut other = Device::new("H607C", "AA:BB:CC:DD:EE:FF:42:2A");
+        other.set_reported_light_mode(LightModeReport::Music {
+            style: 0x72,
+            sensitivity: 40,
+        });
+        assert_eq!(other.music_sensitivity_value(), None);
+    }
+
+    /// The desk's colour temperature follows the colour the lamp reports for it
+    #[test]
+    fn desk_kelvin_is_read_from_the_reported_colour() {
+        let mut device = Device::new("H2800", "AA:BB:CC:DD:EE:FF:42:2A");
+        // Page 5 holds positions 16 to 19; the desk is position 16
+        let page = |r, g, b| NotifySegmentColors {
+            page: 5,
+            segments: [
+                SegmentColor {
+                    brightness: 50,
+                    r,
+                    g,
+                    b,
+                },
+                SegmentColor::default(),
+                SegmentColor::default(),
+                SegmentColor::default(),
+            ],
+        };
+        device.set_segment_colors(&page(0xff, 0xc9, 0x87));
+        assert_eq!(device.zone_kelvin("desk"), Some(3500));
+
+        // A value the bridge set between two steps stays
+        device.set_zone_kelvin("desk", 3456);
+        device.set_segment_colors(&page(0xff, 0xc9, 0x87));
+        assert_eq!(device.zone_kelvin("desk"), Some(3456));
+
+        // A colour that is no desk white changes nothing
+        device.set_segment_colors(&page(0xff, 0x00, 0x00));
+        assert_eq!(device.zone_kelvin("desk"), Some(3456));
+
+        // A change made in the Govee app
+        device.set_segment_colors(&page(0xff, 0xd5, 0xa1));
+        assert_eq!(device.zone_kelvin("desk"), Some(4000));
+
+        // The bridge sets 5000 K; a page without the desk leaves it alone,
+        // though the desk's stored colour still reads as 4000 K
+        device.set_zone_kelvin("desk", 5000);
+        device.set_segment_colors(&NotifySegmentColors {
+            page: 1,
+            segments: [SegmentColor::default(); 4],
+        });
+        assert_eq!(device.zone_kelvin("desk"), Some(5000));
+    }
+
+    /// The device list is fetched again every few minutes. That must not bring
+    /// back what an old report said
+    #[test]
+    fn a_new_device_list_does_not_apply_an_old_report_again() {
+        let mut device = light_with_scene_codes();
+        device.set_http_device_info(h2800_music_info());
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 40,
+        });
+        device.set_music_sensitivity(70);
+        // The light is switched off, which ends the effect
+        device.active_scene = None;
+
+        device.set_http_device_info(h2800_music_info());
+        assert_eq!(device.music_sensitivity_value(), Some(70));
+        assert_eq!(device.active_scene_name(), None);
+    }
+
+    /// Naming a report that came early keeps a sensitivity set since
+    #[test]
+    fn naming_an_early_report_keeps_a_newer_sensitivity() {
+        let mut device = light_with_scene_codes();
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 40,
+        });
+        device.set_music_sensitivity(70);
+
+        device.set_http_device_info(h2800_music_info());
+        assert_eq!(device.active_scene_name(), Some("Music: Energic"));
+        assert_eq!(device.music_sensitivity_value(), Some(70));
+    }
+
     /// The first status report can come before the Platform API's device list
     #[test]
     fn music_style_reported_early_is_named_once_the_styles_are_known() {
         let mut device = light_with_scene_codes();
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x53 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), None);
         device.set_http_device_info(h2800_music_info());
         assert_eq!(device.active_scene_name(), Some("Music: Energic"));

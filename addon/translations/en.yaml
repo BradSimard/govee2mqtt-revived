@@ -118,17 +118,19 @@ configuration:
       every network interface on your system. Try this if the
       default multicast discovery does not find your devices.
   scan:
-    name: Scan Specific IP Addresses
+    name: Scan Specific IP Addresses or Subnets
     description: >-
-      Comma-separated list of IP addresses to scan directly.
-      Use this to target specific Govee devices (assign them
-      static IPs first) or broadcast addresses for other subnets.
+      Comma-separated list of IP addresses or IPv4 subnets to scan
+      directly, such as 192.168.10.208 or 192.168.10.0/24 (at most
+      a /22). Use a subnet when your Govee devices are on a
+      different subnet or VLAN from Home Assistant: every address
+      in it is scanned, so the devices need no static IPs.
   global_broadcast:
     name: Global Broadcast Discovery
     description: >-
       Sends discovery packets to 255.255.255.255. Rarely helps
       if standard multicast already fails — try "Broadcast to
-      Each Network Interface" or "Scan Specific IP Addresses"
+      Each Network Interface" or "Scan Specific IP Addresses or Subnets"
       instead.
   lan_query_attempts:
     name: LAN Status Query Attempts

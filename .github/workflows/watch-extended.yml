@@ -1,6 +1,7 @@
-name: Watch Extended
+name: Watch Extended and wez
 
-# Mondays: if govee2mqtt-extended has changed, open an issue listing what is new.
+# Mondays: if govee2mqtt-extended or wez/govee2mqtt has something new, open an
+# issue listing it.
 # See scripts/watch-extended.sh.
 
 on:
@@ -9,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       since:
-        description: "Full commit of the other fork to list from (default: where the last issue stopped)"
+        description: "Full Extended commit to list from (default: where the last issue stopped)"
         required: false
       dry_run:
         description: "Print the issue instead of creating it"

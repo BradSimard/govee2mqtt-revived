@@ -665,18 +665,17 @@ impl Packet {
 /// stamped at this merge, and only when the packet explicitly carries
 /// `state.mode`.
 fn merge_iot_packet(device: &mut Device, sku: &str, packet: &Packet) {
-    let mut state = match device.iot_device_status.clone() {
-        Some(state) => state,
-        None => match device.device_state() {
-            Some(state) => DeviceStatus {
-                on: state.on,
-                brightness: state.brightness,
-                color: state.color,
-                color_temperature_kelvin: state.kelvin,
-                mode: state.mode,
-            },
-            None => DeviceStatus::default(),
+    // What the packet leaves out comes from the newest reading of any source:
+    // it is stamped as new below, and the cached IoT one may be older
+    let mut state = match device.device_state() {
+        Some(state) => DeviceStatus {
+            on: state.on,
+            brightness: state.brightness,
+            color: state.color,
+            color_temperature_kelvin: state.kelvin,
+            mode: state.mode,
         },
+        None => device.iot_device_status.clone().unwrap_or_default(),
     };
 
     let mut state_updated = false;
@@ -700,7 +699,6 @@ fn merge_iot_packet(device: &mut Device, sku: &str, packet: &Packet) {
     if let Some(v) = packet.state.mode {
         state.mode = Some(v);
         device.last_iot_mode_update = Some(Utc::now());
-        state_updated = true;
     }
 
     if let Some(op) = &packet.op {
@@ -784,6 +782,15 @@ fn merge_iot_packet(device: &mut Device, sku: &str, packet: &Packet) {
                 GoveeBlePacket::NotifyHumidifierMode(NotifyHumidifierMode { mode, param }) => {
                     device.set_humidifier_work_mode_and_param(mode, param);
                 }
+                GoveeBlePacket::NotifyRiceCookerActiveProgram(rc) => {
+                    device.set_rice_cooker_program(rc.program);
+                }
+                GoveeBlePacket::NotifyRiceCookerProgramPhase(rc) => {
+                    device.set_rice_cooker_program_phase(rc.program, rc.phase);
+                }
+                GoveeBlePacket::NotifyRiceCookerProgramParams(rc) => {
+                    device.set_rice_cooker_params(rc);
+                }
                 GoveeBlePacket::Generic(_) => {
                     // Ignore packets that we can't decode
                 }
@@ -810,15 +817,18 @@ fn merge_iot_packet(device: &mut Device, sku: &str, packet: &Packet) {
 
     // Check on/off last, as we can synthesize "on"
     // if the other fields are present. Skip re-stamping `iot_device_status`
-    // when the packet carried no light-state fields (e.g. `ptReal` settings
-    // replies with `"state": {}`) so stale IoT light state cannot beat fresh
-    // LAN status or clear an active scene.
+    // when the packet carried no power, brightness or colour (e.g. `ptReal`
+    // settings replies with `"state": {}`, or only a mode) so stale IoT light
+    // state cannot beat fresh LAN status or clear an active scene.
     if let Some(on_off) = packet.state.on_off {
         state.on = on_off != 0;
         state_updated = true;
     }
     if state_updated {
         device.set_iot_device_status(state);
+    } else if let Some(mode) = packet.state.mode {
+        // Kept without a new time: the mode says nothing about the rest
+        device.iot_device_status.get_or_insert(state).mode = Some(mode);
     }
 }
 
@@ -1814,6 +1824,72 @@ mod energy_test {
         assert_eq!(device.gradient_state, Some(false));
     }
 
+    /// An IoT status of on and red, ten minutes old, then a newer LAN one of
+    /// off and blue
+    fn device_with_newer_lan_status() -> Device {
+        let mut device = Device::new("H607C", "30:F2:AA:BB:CC:DD:EE:FF");
+        device.iot_device_status = Some(DeviceStatus {
+            on: true,
+            brightness: 10,
+            color: DeviceColor { r: 255, g: 0, b: 0 },
+            color_temperature_kelvin: 0,
+            mode: Some(5),
+        });
+        device.last_iot_device_status_update = Some(Utc::now() - chrono::Duration::minutes(10));
+        device.set_lan_device_status(DeviceStatus {
+            on: false,
+            brightness: 80,
+            color: DeviceColor { r: 0, g: 0, b: 255 },
+            ..DeviceStatus::default()
+        });
+        device
+    }
+
+    fn merge_state(device: &mut Device, state: &str) {
+        let packet: Packet = serde_json::from_str(&format!(
+            r#"{{"sku":"H607C","device":"30:F2:AA:BB:CC:DD:EE:FF","cmd":"status","state":{state}}}"#
+        ))
+        .unwrap();
+        merge_iot_packet(device, "H607C", &packet);
+    }
+
+    #[test]
+    fn a_mode_alone_does_not_make_an_old_iot_status_current() {
+        let mut device = device_with_newer_lan_status();
+        merge_state(&mut device, r#"{"mode":7}"#);
+
+        let state = device.device_state().expect("device state");
+        assert!(!state.on, "the newer LAN status stands");
+        assert_eq!(state.color, DeviceColor { r: 0, g: 0, b: 255 });
+        assert_eq!(state.mode, Some(7), "the mode is still taken");
+    }
+
+    #[test]
+    fn a_mode_alone_does_not_report_a_light_as_off() {
+        let mut device = Device::new("H607C", "30:F2:AA:BB:CC:DD:EE:FF");
+        merge_state(&mut device, r#"{"mode":7}"#);
+        assert!(device.device_state().is_none());
+
+        device.set_lan_device_status(DeviceStatus {
+            on: true,
+            ..DeviceStatus::default()
+        });
+        let state = device.device_state().expect("device state");
+        assert!(state.on);
+        assert_eq!(state.mode, Some(7));
+    }
+
+    #[test]
+    fn what_a_packet_leaves_out_comes_from_the_newest_status() {
+        let mut device = device_with_newer_lan_status();
+        merge_state(&mut device, r#"{"onOff":1}"#);
+
+        let state = device.device_state().expect("device state");
+        assert!(state.on);
+        assert_eq!(state.brightness, 80);
+        assert_eq!(state.color, DeviceColor { r: 0, g: 0, b: 255 });
+    }
+
     #[test]
     fn empty_state_iot_packet_does_not_restamp_iot_device_status() {
         let mut device = Device::new("H2800", "AA:BB:CC:DD:EE:FF:11:22");
@@ -1991,3 +2067,123 @@ mod energy_test {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod rice_cooker_test {
+    use super::*;
+
+    /// Verbatim H7180 `multiSync` push from the 2026-09-01 capture,
+    /// 07:10:32: program 3 was started from the
+    /// Govee app with a 113.00°F (45°C) set temperature. Only the
+    /// device id and transaction are anonymized; the frames are real.
+    const H7180_PROGRAM_3_MULTISYNC: &str = r#"{
+        "proType": 2,
+        "sku": "H7180",
+        "device": "16:03:AA:BB:CC:DD:EE:FF",
+        "softVersion": "1.00.23",
+        "wifiSoftVersion": "1.00.23",
+        "cmd": "multiSync",
+        "type": 0,
+        "transaction": "u_0",
+        "pactType": 2,
+        "pactCode": 1,
+        "state": {"result": 1},
+        "op": {"command": [
+            "qgUAAwAAAAAAAAAAAAAAAAAAAKw=",
+            "qgUDAEYAAAEsJALQAQAAAAABADE=",
+            "qhkDAQAAAAAAAAAAAAAAAAAAALE="
+        ]}
+    }"#;
+
+    #[test]
+    fn rice_cooker_multisync_populates_program_state() {
+        let mut device = Device::new("H7180", "16:03:AA:BB:CC:DD:EE:FF");
+
+        let packet: Packet = serde_json::from_str(H7180_PROGRAM_3_MULTISYNC).unwrap();
+        merge_iot_packet(&mut device, "H7180", &packet);
+
+        assert_eq!(device.rice_cooker_program, Some(3));
+        assert_eq!(device.rice_cooker_phase, Some(1));
+        let params = device.rice_cooker_params.expect("program params decoded");
+        assert_eq!(params.program, 3);
+        assert_eq!(params.set_temperature_centi_fahrenheit(), Some(11300));
+    }
+
+    /// Verbatim idle `cmd:"status"` reply from the same capture
+    /// (07:09:35): nine report frames, most of which are still
+    /// undecoded families — they must merge without effect while the
+    /// program/phase frames land, and `onOff:0` must flow through.
+    #[test]
+    fn rice_cooker_idle_status_reports_standby() {
+        let payload = r#"{
+            "proType": 2,
+            "sku": "H7180",
+            "device": "16:03:AA:BB:CC:DD:EE:FF",
+            "softVersion": "1.00.23",
+            "wifiSoftVersion": "1.00.23",
+            "cmd": "status",
+            "type": 0,
+            "transaction": "x_0",
+            "pactType": 2,
+            "pactCode": 1,
+            "state": {"onOff": 0, "sta": {"stc": "19_0_55_669620"}, "result": 1},
+            "op": {"command": [
+                "qhcAAAAAAAAAAAAAAAAAAAAAAL0=",
+                "qgUAAAAAAAAAAAAAAAAAAAAAAK8=",
+                "qgUAAAAAAAAAAAAAAAAAAAAAAK8=",
+                "qhkAAAAAAAAAAAAAAAAAAAAAALM=",
+                "qhYA/////wEAAAAAAAAAAAAAAL0=",
+                "qiIAMywC0AAAAAAAAAAAAAAAAEU=",
+                "qiMAAAABAAAAAAAAAAAAAAAAAIg=",
+                "qiQAAAAAAAAAAAAAAAAAAAAAAI4=",
+                "qiUAAAAAAAAAAAAAAAAAAAAAAI8="
+            ]}
+        }"#;
+        let mut device = Device::new("H7180", "16:03:AA:BB:CC:DD:EE:FF");
+
+        let packet: Packet = serde_json::from_str(payload).unwrap();
+        merge_iot_packet(&mut device, "H7180", &packet);
+
+        assert_eq!(device.rice_cooker_program, Some(0));
+        assert_eq!(device.rice_cooker_phase, Some(0));
+        assert!(device.rice_cooker_params.is_none());
+        let status = device.iot_device_status.as_ref().expect("status cached");
+        assert!(!status.on);
+    }
+
+    /// Stop sequence (07:09:39 burst): after a program was active, a
+    /// standby push must reset both program and phase.
+    #[test]
+    fn rice_cooker_standby_push_clears_active_program() {
+        let mut device = Device::new("H7180", "16:03:AA:BB:CC:DD:EE:FF");
+
+        let running: Packet = serde_json::from_str(H7180_PROGRAM_3_MULTISYNC).unwrap();
+        merge_iot_packet(&mut device, "H7180", &running);
+
+        let standby = r#"{
+            "proType": 2,
+            "sku": "H7180",
+            "device": "16:03:AA:BB:CC:DD:EE:FF",
+            "softVersion": "1.00.23",
+            "wifiSoftVersion": "1.00.23",
+            "cmd": "multiSync",
+            "type": 0,
+            "transaction": "u_1",
+            "pactType": 2,
+            "pactCode": 1,
+            "state": {"result": 1},
+            "op": {"command": [
+                "qhkAAAAAAAAAAAAAAAAAAAAAALM=",
+                "qgUAAAAAAAAAAAAAAAAAAAAAAK8="
+            ]}
+        }"#;
+        let packet: Packet = serde_json::from_str(standby).unwrap();
+        merge_iot_packet(&mut device, "H7180", &packet);
+
+        assert_eq!(device.rice_cooker_program, Some(0));
+        assert_eq!(device.rice_cooker_phase, Some(0));
+        // The last program's parameter block remains as a residual
+        // report, exactly as the device itself keeps sending it.
+        assert!(device.rice_cooker_params.is_some());
+    }
+}

@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): forty-fourth pre-release
+# Govee to MQTT (Revived): fiftieth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -30,6 +30,80 @@ cannot recover by itself, and relies on being restarted.
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
 
+## New since the forty-ninth pre-release
+
+A fix only.
+
+* **An incomplete message from Govee's cloud no longer brings back old
+  readings.** A message carrying only a light's mode made the bridge treat older
+  power and colour readings as current, or report a light as off when it knew
+  nothing yet. Pointed out by florianhorner
+  (florianhorner/govee2mqtt-extended#79). Not seen on a real light.
+
+## New since the forty-eighth pre-release
+
+A fix only.
+
+* **Music Sensitivity no longer jumps back (H2800).** Every ten minutes the
+  bridge applied the light's last music report again. That could put an old
+  sensitivity back over one you had set since, and show the music effect again
+  on a light that had been switched off.
+
+## New since the forty-seventh pre-release
+
+* **H6054: colour and colour temperature should now work.** These commands went
+  through Govee's cloud API, which answers "success" and leaves the light as it
+  was. They now go the way the Govee app sends them, which needs a Govee account
+  login. **Not tried on an H6054** (wez#403).
+
+This is the last pre-release to add anything before 1.0; from here it is fixes
+only.
+
+## New since the forty-sixth pre-release
+
+* **The H7180 rice cooker has sensors** instead of appearing as an unknown
+  light: **Program** and **Set Temperature**, read-only. Needs a Govee account
+  login. They fill in once the cooker is used, and there are no controls.
+  Decoded by [cchip201](https://github.com/cchip201) from their own cooker, not
+  tried by us
+  ([govee2mqtt-extended#77](https://github.com/florianhorner/govee2mqtt-extended/pull/77),
+  wez#173).
+
+## New since the forty-fifth pre-release
+
+* **Tap-to-Run shortcuts run their DreamView steps.** They were dropped, so a
+  shortcut meant to start a DreamView, or change its effect, did nothing to it.
+  Needs a Govee account login and an API key. A step that switches a DreamView
+  off is still left alone. Tried by its author, not by us. From
+  [AnthonyJZuniga](https://github.com/AnthonyJZuniga) (wez#773).
+* **The H605C TV backlight has a Video Mode switch**, to start camera sync,
+  where Govee's cloud refused its DreamView toggle. Needs a Govee account login.
+  Switching it on was tried on one lamp; **switching it off was not tried on
+  this model.** The command is from
+  [cchip201](https://github.com/cchip201)
+  ([govee2mqtt-extended#75](https://github.com/florianhorner/govee2mqtt-extended/pull/75)).
+
+## New since the forty-fourth pre-release
+
+All four are for the H2800 reached over the local network. Each was tried by its
+author on one lamp.
+
+* **Music Sensitivity shows the lamp's own value**, instead of reading "unknown"
+  after a restart, and follows a change made in the Govee app. **Clear Music
+  Sensitivity** now lasts only until the lamp next reports a music style
+  ([pull request 36](https://github.com/fleshinachair/govee2mqtt-revived/pull/36)).
+* **A music style starts again after you change the desk light**, as scenes
+  already do. A fixed colour chosen with the effect returns to automatic
+  ([pull request 37](https://github.com/fleshinachair/govee2mqtt-revived/pull/37)).
+* **A desk colour temperature set in the Govee app shows in Home Assistant**
+  ([pull request 38](https://github.com/fleshinachair/govee2mqtt-revived/pull/38)).
+* **The Gradient Toggle no longer reads "unknown"** when the bridge starts while
+  a scene or music is playing
+  ([pull request 39](https://github.com/fleshinachair/govee2mqtt-revived/pull/39)).
+
+All four are from [infy1995](https://github.com/infy1995), who also confirmed
+that picking a music style or a scene switches on an H2800 that is off.
+
 ## New since the forty-third pre-release
 
 * **`Music:` effects work on the H2800.** Govee refused them with "Missing
@@ -46,8 +120,7 @@ References such as `wez#739` are issues and pull requests in
   Music Sensitivity applied, including Sway, which did not switch through
   Govee's cloud. Moving the **Music Sensitivity** slider while a style plays
   now takes effect immediately, and returns the style to its own colours.
-  Tried by its author on one H2800. Selecting a style while the lamp is off has
-  not been reported on
+  Tried by its author on one H2800
   ([pull request 35](https://github.com/fleshinachair/govee2mqtt-revived/pull/35)).
 
 All three are from [infy1995](https://github.com/infy1995).

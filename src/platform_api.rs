@@ -16,6 +16,8 @@ use std::collections::HashMap;
 use std::time::Duration;
 use thiserror::Error;
 
+mod scene_by_id;
+
 // This file implements the Govee Platform API V1 as described at:
 // <https://developer.govee.com/reference/get-you-devices>
 //
@@ -344,7 +346,16 @@ impl GoveeApiClient {
         if !device.supports_dynamic_scenes() {
             return Ok(vec![]);
         }
+        self.fetch_device_scenes(device).await
+    }
 
+    /// get_device_scenes without the dynamic_scene capability gate.
+    /// DreamView (feast) GeneralGroup devices may not advertise that
+    /// capability but still list their Effects via /device/scenes.
+    pub async fn fetch_device_scenes(
+        &self,
+        device: &HttpDeviceInfo,
+    ) -> anyhow::Result<Vec<DeviceCapability>> {
         let key = format!("scene-list-{}-{}", device.sku, device.device);
         cache_get(
             CacheGetOptions {

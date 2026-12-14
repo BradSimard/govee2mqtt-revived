@@ -1,5 +1,47 @@
 # Changelog
 
+## Fiftieth pre-release
+
+- An incomplete status message from Govee's cloud no longer brings back an old power or colour reading (needs a Govee account login to apply)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
+## Forty-ninth pre-release
+
+- H2800: a Music Sensitivity you set is no longer replaced by an older one every ten minutes, and a music effect no longer reappears on a light that is off
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
+## Forty-eighth pre-release
+
+- H6054: colour and colour temperature now go over Govee's account connection, where they should apply (needs a Govee account login; not tried on an H6054)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
+## Forty-seventh pre-release
+
+- The H7180 rice cooker has read-only Program and Set Temperature sensors (needs a Govee account login; not tried by us)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
+## Forty-sixth pre-release
+
+- Tap-to-Run shortcuts now run their DreamView steps (needs a Govee account login and API key)
+- The H605C TV backlight gets a Video Mode switch (needs a Govee account login; switching off is untried on this model)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
+## Forty-fifth pre-release
+
+For the H2800 over the local network, each tried by its author on one lamp:
+
+- Music Sensitivity shows the lamp's own value, also after a restart
+- A music style starts again after a desk light change, as scenes do
+- A desk colour temperature set in the Govee app shows in Home Assistant
+- The Gradient Toggle no longer reads unknown when the bridge starts during a scene or music
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Forty-fourth pre-release
 
 - Music effects no longer fail on lights that require a colour, such as the H2800

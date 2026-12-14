@@ -50,10 +50,9 @@ pub fn scene_to_restore(
             None => pending,
         }
     };
-    // Only scenes are restarted, not music styles
-    scene
-        .filter(|name| !name.starts_with("Music: "))
-        .map(str::to_string)
+    // A music style is restarted too, where it goes over LAN (the caller
+    // checks the device)
+    scene.map(str::to_string)
 }
 
 /// The JSON payload Home Assistant sends to a zone light.
@@ -137,6 +136,7 @@ pub fn plan_zone_light_command(
                 ZoneLightKind::White {
                     min_kelvin,
                     max_kelvin,
+                    ..
                 } => {
                     plan.kelvin = command.color_temp.map(|k| k.clamp(min_kelvin, max_kelvin));
                 }
@@ -221,6 +221,7 @@ impl ZoneLight {
             ZoneLightKind::White {
                 min_kelvin,
                 max_kelvin,
+                ..
             } => ("color_temp", Some(min_kelvin), Some(max_kelvin)),
         };
         Ok(Self {
@@ -329,7 +330,9 @@ pub async fn mqtt_zone_light_command(
         &plan,
         device.active_scene_name(),
         device.pending_scene_restore(ZONE_SCENE_RESTORE_DELAY),
-    );
+    )
+    // Only a music style this device switches to over LAN can be restarted
+    .filter(|name| !name.starts_with("Music: ") || device.lan_music_style(name).is_some());
     state
         .device_send_zone_light(&device, zone_spec, &plan)
         .await?;
@@ -381,6 +384,7 @@ mod tests {
             kind: ZoneLightKind::White {
                 min_kelvin: 3000,
                 max_kelvin: 5000,
+                reported_colours: &[],
             },
             toggle: ZoneToggle::Ambient,
         },
@@ -491,8 +495,11 @@ mod tests {
         // A colour zone: the user is replacing the scene
         assert_eq!(restore(zone("wall"), &change, Some("Aurora"), None), None);
         assert_eq!(restore(desk, &change, None, None), None);
-        // A music style is not restarted
-        assert_eq!(restore(desk, &change, Some("Music: Energic"), None), None);
+        // A music style is restarted like a scene
+        assert_eq!(
+            restore(desk, &change, Some("Music: Energic"), None).as_deref(),
+            Some("Music: Energic")
+        );
     }
 
     #[test]

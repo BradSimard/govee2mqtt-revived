@@ -15,7 +15,82 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 ---
 
-## Status: forty-fourth pre-release
+## Road to 1.0
+
+Agreed with the owner on 2026-12-14. The forty-eighth pre-release (H6054 over
+IoT) is the last to add anything; after it, fixes only for about two weeks.
+
+- [ ] Owner runs the latest build daily at home (on 2026-12-14 they ran the
+  35th, `2026.12.10.1336`, LAN only, with no problems reported).
+- [ ] Two-step verification tried through the add-on's panel in Home Assistant.
+- [ ] A move from wez's add-on checked on the final build. Read on 2026-12-14:
+  every `unique_id` and topic pattern of wez `6f5a844` is still present; the
+  one entity that goes away is the H7180's do-nothing light.
+- [ ] No open report of a crash, a failed start or a lost entity.
+- [ ] `docs/V1.md` read by the owner, linked from the README, and
+  `docs/STATUS.md` brought up to date.
+- [ ] Release titled 1.0, keeping the date-style version number (a lower number
+  may not be offered to existing installs; not verified).
+
+After 1.0, release less often. A separate beta add-on only if that is not
+enough.
+
+---
+
+## Status: fiftieth pre-release
+
+On 2026-12-14: an IoT status with only a mode no longer makes the cached power
+and colour current (florianhorner/govee2mqtt-extended#79). 737 tests.
+
+---
+
+## Earlier status: forty-ninth pre-release
+
+On 2026-12-14, after reading through the code added since the 44th: a stored
+music report is no longer applied again each time the device list is fetched,
+which put back an old Music Sensitivity. 734 tests.
+
+---
+
+## Earlier status: forty-eighth pre-release
+
+On 2026-12-14: gave the H6054 a quirk so that it is controlled over IoT
+(wez#403; asked about on the forum). Feature freeze for 1.0 from here.
+
+---
+
+## Earlier status: forty-seventh pre-release
+
+On 2026-12-14: added read-only H7180 rice cooker sensors
+(govee2mqtt-extended#77). Extended pull requests not taken: 74 (dump-devices;
+command line only, and redacts a list of known keys), 76 (we have our own fix),
+81 (Purge Caches keeps the sign-in here).
+
+---
+
+## Earlier status: forty-sixth pre-release
+
+On 2026-12-14: added the Video Mode switch to the H605C (frame from
+govee2mqtt-extended#75; only the frame, not that change) and the DreamView
+one-click steps from wez#773 (applied to this fork's parser, with two fixes of
+our own). The weekly watch now lists Extended's pull requests and wez too.
+Not looked into: Extended pull requests 74 (dump-devices), 77 (H7180 rice
+cooker), and wez#754's later commits.
+
+---
+
+## Earlier status: forty-fifth pre-release
+
+On 2026-12-14: merged fork PRs 36, 37, 38 and 39 (infy1995; H2800 music
+sensitivity read back, music style restart after a desk change, desk colour
+temperature read back, gradient asked during a scene). infy1995 confirmed that
+an off H2800 wakes on a music style or scene sent over LAN. Open: fork issue 40
+(custom DIY scenes; the reporter's log shows no API key); wez#773 unread; weekly
+Watch Extended first run 2026-12-14.
+
+---
+
+## Earlier status: forty-fourth pre-release
 
 On 2026-12-13: merged fork PRs 33, 34 and 35 (infy1995; required rgb for music
 effects, music style named from the lamp's report, H2800 styles over LAN with a

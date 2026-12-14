@@ -22,6 +22,9 @@ use std::path::PathBuf;
 use std::time::Duration;
 use uuid::Uuid;
 
+mod feast;
+pub use feast::{FeastScene, OneClickFeast};
+
 // <https://github.com/constructorfleet/homebridge-ultimate-govee/blob/main/src/data/clients/RestClient.ts>
 
 const APP_VERSION: &str = "7.4.10";
@@ -1336,7 +1339,9 @@ impl GoveeUndocumentedApi {
         cache_get(
             CacheGetOptions {
                 topic: "undoc-api",
-                key: "one-click-shortcuts",
+                // v2: cached entries from before cmdVal was kept lack the
+                // DreamView scene, so don't reuse them.
+                key: "one-click-shortcuts-v2",
                 soft_ttl: ONE_DAY,
                 hard_ttl: ONE_WEEK,
                 negative_ttl: Duration::from_secs(1),
@@ -1379,9 +1384,9 @@ impl GoveeUndocumentedApi {
     }
 }
 
-/// Reduce the saved shortcuts to what can be sent over AWS IoT. Some actions,
-/// such as DreamView ones, have no topic or no message; a shortcut made only of
-/// those is kept, with no entries.
+/// Reduce the saved shortcuts to what can be run: messages for AWS IoT, and
+/// DreamView steps for the Platform API. Some actions have neither a topic nor
+/// a message; a shortcut made only of those is kept, with nothing to do.
 fn sendable_one_clicks(components: Vec<OneClickComponent>) -> Vec<ParsedOneClick> {
     let mut result = vec![];
 
@@ -1394,7 +1399,9 @@ fn sendable_one_clicks(components: Vec<OneClickComponent>) -> Vec<ParsedOneClick
             let name = format!("One-Click: {}: {}", group.name, oc.name);
 
             let mut entries = vec![];
+            let mut feasts = vec![];
             for rule in oc.iot_rules {
+                let feast = OneClickFeast::from_rule(&rule);
                 if let Some(topic) = rule.device_obj.topic {
                     let msgs: Vec<JsonValue> = rule
                         .rule
@@ -1404,11 +1411,20 @@ fn sendable_one_clicks(components: Vec<OneClickComponent>) -> Vec<ParsedOneClick
                         .collect();
                     if !msgs.is_empty() {
                         entries.push(ParsedOneClickEntry { topic, msgs });
+                        continue;
                     }
                 }
+                // DreamView / feast steps carry no IoT payload; the app
+                // starts them server-side. Keep the feast and the scene it
+                // chose, to run them through the Platform API
+                feasts.extend(feast);
             }
 
-            result.push(ParsedOneClick { name, entries });
+            result.push(ParsedOneClick {
+                name,
+                entries,
+                feasts,
+            });
         }
     }
     result
@@ -1457,6 +1473,8 @@ where
 pub struct ParsedOneClick {
     pub name: String,
     pub entries: Vec<ParsedOneClickEntry>,
+    #[serde(default)]
+    pub feasts: Vec<OneClickFeast>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1606,6 +1624,12 @@ pub struct OneClick {
     pub group_name: String,
     #[serde(default)]
     pub iot_rules: Vec<OneClickIotRule>,
+    // Fields seen in newer exec-plat/home responses
+    pub component_id: Option<u64>,
+    pub action_type: Option<i64>,
+    pub source_type: Option<i64>,
+    pub all_sort: Option<JsonValue>,
+    pub update_time: Option<u64>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -1614,6 +1638,7 @@ pub struct OneClick {
 pub struct OneClickIotRule {
     pub device_obj: OneClickIotRuleDevice,
     pub rule: Vec<OneClickIotRuleEntry>,
+    pub cmd_group: Option<i64>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -1623,22 +1648,13 @@ pub struct OneClickIotRuleEntry {
     #[serde(deserialize_with = "embedded_json", serialize_with = "as_json")]
     pub blue_msg: JsonValue,
     pub cmd_type: u64,
-    #[serde(deserialize_with = "embedded_json", serialize_with = "as_json")]
-    pub cmd_val: OneClickIotRuleEntryCmd,
+    /// The shape depends on cmd_type; see feast.rs for cmdType 52
+    #[serde(deserialize_with = "embedded_json_lenient", serialize_with = "as_json")]
+    pub cmd_val: JsonValue,
     pub device_type: u32,
     #[serde(deserialize_with = "embedded_json", serialize_with = "as_json")]
     pub iot_msg: JsonValue,
-}
-
-#[derive(Deserialize, Serialize, Debug, Clone)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(debug_assertions, serde(deny_unknown_fields))]
-pub struct OneClickIotRuleEntryCmd {
-    pub open: Option<u32>,
-    pub scenes_code: Option<u16>,
-    pub scence_id: Option<u16>,
-    pub scenes_str: Option<String>,
-    pub scence_param_id: Option<u16>,
+    pub effect: Option<JsonValue>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -1678,6 +1694,11 @@ pub struct OneClickIotRuleDevice {
     pub version_soft: Option<String>,
     pub wifi_soft_version: Option<String>,
     pub wifi_hard_version: Option<String>,
+
+    // Fields seen in newer exec-plat/home responses
+    pub segment_count: Option<u64>,
+    pub device_install_count: Option<u64>,
+    pub gateway_id: Option<u64>,
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]
@@ -1912,6 +1933,19 @@ fn embedded_json_with_policy<'de, T: DeserializeOwned, D: serde::de::Deserialize
     })
 }
 
+/// Like embedded_json, but never fails: cmdVal and friends vary in shape,
+/// and one odd value must not break the whole response. Text that isn't
+/// JSON is kept as a JSON string; empty text becomes null.
+pub fn embedded_json_lenient<'de, D: serde::de::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<JsonValue, D::Error> {
+    Ok(match JsonValue::deserialize(deserializer)? {
+        JsonValue::String(s) if s.is_empty() => JsonValue::Null,
+        JsonValue::String(s) => serde_json::from_str(&s).unwrap_or(JsonValue::String(s)),
+        other => other,
+    })
+}
+
 #[cfg(test)]
 mod test {
     #[test]
@@ -2004,7 +2038,10 @@ mod test {
         let names: Vec<&str> = parsed.iter().map(|item| item.name.as_str()).collect();
         assert_eq!(names, ["One-Click: Room: Dream", "One-Click: Room: Lamp"]);
         assert!(parsed[0].entries.is_empty());
+        assert_eq!(parsed[0].feasts.len(), 1);
         assert_eq!(parsed[1].entries.len(), 1);
+        // A step with a message to send is sent, not run as a DreamView one
+        assert!(parsed[1].feasts.is_empty());
         assert_eq!(
             parsed[1].entries[0].msgs,
             [serde_json::json!({ "msg": {} })]

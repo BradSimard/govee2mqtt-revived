@@ -66,11 +66,50 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fiftieth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| Any light and a Govee account login | Change its power and colour from Home Assistant and from the Govee app, as you normally would | Whether Home Assistant ever jumps back to an earlier power state or colour |
+
+New in the forty-ninth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| H2800 on the LAN | Start a music effect, switch the light off, set Music Sensitivity, then wait a quarter of an hour | Whether the value stays as you set it, and the light shows no effect while off |
+
+New in the forty-eighth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| H6054 and a Govee account login | Set a colour, then a colour temperature, then the brightness | Whether each one changes the light, and whether it still switches on and off |
+
+New in the forty-seventh pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| H7180 rice cooker and a Govee account login | Start a program from the Govee app | Whether **Program** and **Set Temperature** match the cooker |
+
+New in the forty-sixth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A Tap-to-Run shortcut that starts a DreamView, a Govee account login and an API key | Run it from Home Assistant | Whether the DreamView starts, with the right effect |
+| H605C and a Govee account login | Turn **Video Mode** on, then off | Whether camera sync starts, and what the backlight shows after off |
+
+New in the forty-fifth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| H2800 over the local network | Restart the add-on while music plays | Whether Music Sensitivity shows a number |
+| H2800 over the local network | While a music style plays, change the desk light | Whether the style comes back |
+| H2800 over the local network | Change the desk's colour temperature in the Govee app | Whether Home Assistant shows the new value |
+| H2800 over the local network | Restart the add-on while a scene plays | Whether the Gradient Toggle shows on or off |
+
 New in the forty-fourth pre-release:
 
 | You have | Try | Tell us |
 |---|---|---|
-| H2800 over the local network | Switch the lamp off, then pick a `Music:` effect, and separately a scene | Whether the lamp turns on and shows it |
 | H2800 over the local network | While a music style plays, move the Music Sensitivity slider | Whether the lamp responds at once |
 | A light with music styles and a Govee account login | Pick a style in the Govee app | Your model, and whether Home Assistant shows the right style |
 | H6601, H605C or H7055 | Pick a `Music:` effect in Home Assistant | Whether the lamp switches |

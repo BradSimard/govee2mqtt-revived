@@ -62,8 +62,76 @@ pub enum ZoneLightKind {
     /// A colour group: `color` commands, no colour temperature
     Rgb,
     /// A white group: `color_temp` commands, clamped to this range
-    White { min_kelvin: u32, max_kelvin: u32 },
+    White {
+        min_kelvin: u32,
+        max_kelvin: u32,
+        /// The colour the device reports for the group at each colour
+        /// temperature, which is how its kelvin is read back. Empty where
+        /// it has not been measured.
+        reported_colours: &'static [(u32, [u8; 3])],
+    },
 }
+
+/// The kelvin whose reported colour is nearest to `colour`, if it is close:
+/// a colour far from every white means the group shows something else
+pub fn kelvin_from_reported_colour(table: &[(u32, [u8; 3])], colour: [u8; 3]) -> Option<u32> {
+    let distance = |known: &[u8; 3]| -> u32 {
+        known
+            .iter()
+            .zip(colour)
+            .map(|(a, b)| u32::from(a.abs_diff(b)).pow(2))
+            .sum()
+    };
+    table
+        .iter()
+        .min_by_key(|(_, known)| distance(known))
+        .filter(|(_, known)| distance(known) <= 48)
+        .map(|(kelvin, _)| *kelvin)
+}
+
+/// What the H2800 reports for its desk (segment position 16) at each colour
+/// temperature: measured over LAN in 100 K steps (BLE 1.00.21, Wi-Fi 1.01.14)
+pub const H2800_DESK_WHITES: &[(u32, [u8; 3])] = &[
+    (2700, [0xff, 0xae, 0x54]),
+    (2800, [0xff, 0xb2, 0x5b]),
+    (2900, [0xff, 0xb6, 0x62]),
+    (3000, [0xff, 0xb9, 0x69]),
+    (3100, [0xff, 0xbd, 0x6f]),
+    (3200, [0xff, 0xc0, 0x76]),
+    (3300, [0xff, 0xc3, 0x7c]),
+    (3400, [0xff, 0xc6, 0x82]),
+    (3500, [0xff, 0xc9, 0x87]),
+    (3600, [0xff, 0xcb, 0x8d]),
+    (3700, [0xff, 0xce, 0x92]),
+    (3800, [0xff, 0xd0, 0x97]),
+    (3900, [0xff, 0xd3, 0x9c]),
+    (4000, [0xff, 0xd5, 0xa1]),
+    (4100, [0xff, 0xd7, 0xa6]),
+    (4200, [0xff, 0xd9, 0xab]),
+    (4300, [0xff, 0xdb, 0xaf]),
+    (4400, [0xff, 0xdd, 0xb4]),
+    (4500, [0xff, 0xdf, 0xb8]),
+    (4600, [0xff, 0xe1, 0xbc]),
+    (4700, [0xff, 0xe2, 0xc0]),
+    (4800, [0xff, 0xe4, 0xc4]),
+    (4900, [0xff, 0xe5, 0xc8]),
+    (5000, [0xff, 0xe7, 0xcc]),
+    (5100, [0xff, 0xe8, 0xd0]),
+    (5200, [0xff, 0xea, 0xd3]),
+    (5300, [0xff, 0xeb, 0xd7]),
+    (5400, [0xff, 0xed, 0xda]),
+    (5500, [0xff, 0xee, 0xde]),
+    (5600, [0xff, 0xef, 0xe1]),
+    (5700, [0xff, 0xf0, 0xe4]),
+    (5800, [0xff, 0xf1, 0xe7]),
+    (5900, [0xff, 0xf3, 0xea]),
+    (6000, [0xff, 0xf4, 0xed]),
+    (6100, [0xff, 0xf5, 0xf0]),
+    (6200, [0xff, 0xf6, 0xf3]),
+    (6300, [0xff, 0xf7, 0xf5]),
+    (6400, [0xff, 0xf8, 0xf8]),
+    (6500, [0xff, 0xf9, 0xfb]),
+];
 
 /// One zone light of a device: a group of segment positions shown as one
 /// light in Home Assistant.
@@ -118,6 +186,7 @@ pub const H2800_ZONE_LIGHTS: &[ZoneLightSpec] = &[
         kind: ZoneLightKind::White {
             min_kelvin: 2700,
             max_kelvin: 6500,
+            reported_colours: H2800_DESK_WHITES,
         },
         toggle: ZoneToggle::Desk,
     },
@@ -392,7 +461,7 @@ const SPOTLIGHT: &str = "mdi:lightbulb-spot";
 /// mode is driven by a raw frame rather than an enumerable Platform-API
 /// capability. These devices get an extra "Video Mode" switch. Only SKUs whose
 /// frame has been captured and confirmed on hardware belong here.
-const VIDEO_MODE_SKUS: &[&str] = &["H6054", "H6098"];
+const VIDEO_MODE_SKUS: &[&str] = &["H605C", "H6054", "H6098"];
 
 /// True if this SKU should expose a camera "Video Mode" switch (see
 /// [`VIDEO_MODE_SKUS`]).
@@ -448,6 +517,11 @@ fn load_quirks() -> HashMap<String, Quirk> {
         // Envisual TV Backlight T2: no LAN API. Without a quirk the IoT API is
         // never used and on/off goes via the much slower Platform API.
         Quirk::light("H605C", TV_BACK),
+        // Flow Pro TV light bars: no LAN API. The Platform API answers a colour
+        // or colour temperature command with "success" and does not apply it,
+        // so they go over the IoT API, as the app's do.
+        // <https://github.com/wez/govee2mqtt/issues/403>
+        Quirk::light("H6054", BULB),
         // No LAN API. Without a quirk the IoT API is never used, and commands
         // go over the slow, rate limited Platform API.
         // <https://github.com/wez/govee2mqtt/issues/621>
@@ -538,6 +612,27 @@ fn load_quirks() -> HashMap<String, Quirk> {
             .with_brightness(),
         Quirk::space_heater("H7135")
             .with_platform_temperature_sensor_units(TemperatureUnits::Fahrenheit),
+        // GoveeLife Smart Rice Cooker Pro. Only the undocumented account
+        // API returns this device; Govee's documented Platform API does
+        // not list H7180, so there is no capability metadata to map
+        // controls from. Registering its identity stops the "Unknown
+        // device type. Cannot map to Home Assistant." warning and the
+        // default-to-Light fallback; `DeviceType::Other` also opts it out
+        // of Platform API polling, which cannot work for this device.
+        // No write controls are declared: the command direction has
+        // never been captured. Read-only program/set-temperature
+        // sensors are decoded from the device's account-topic reports
+        // (see the rice cooker codecs in ble.rs). `iot_api_supported`
+        // stays false: several report families are still undecoded,
+        // and passive ingestion works without the flag.
+        // Evidence: <https://github.com/wez/govee2mqtt/issues/173>, and
+        // the captured account API entry in
+        // <https://github.com/homebridge-plugins/homebridge-govee/issues/684>.
+        Quirk::device(
+            "H7180",
+            DeviceType::Other("devices.types.rice_cooker".to_string()),
+            "mdi:rice",
+        ),
         // <https://github.com/wez/govee2mqtt/issues/343>
         Quirk::ice_maker("H7172").with_iot_api_support(false),
         Quirk::thermometer("H5051")
@@ -808,6 +903,7 @@ mod test {
                 if let ZoneLightKind::White {
                     min_kelvin,
                     max_kelvin,
+                    ..
                 } = zone.kind
                 {
                     assert!(min_kelvin < max_kelvin);
@@ -847,13 +943,32 @@ mod test {
                     17,
                     ZoneLightKind::White {
                         min_kelvin: 2700,
-                        max_kelvin: 6500
+                        max_kelvin: 6500,
+                        reported_colours: H2800_DESK_WHITES,
                     },
                     ZoneToggle::Desk
                 ),
             ]
         );
         assert!(resolve_quirk("H6061").unwrap().zone_lights.is_empty());
+    }
+
+    #[test]
+    fn a_reported_desk_colour_gives_its_kelvin() {
+        let kelvin = |colour| kelvin_from_reported_colour(H2800_DESK_WHITES, colour);
+        assert_eq!(kelvin([0xff, 0xd5, 0xa1]), Some(4000));
+        assert_eq!(kelvin([0xff, 0xae, 0x54]), Some(2700));
+        assert_eq!(kelvin([0xff, 0xf9, 0xfb]), Some(6500));
+        // One off on two channels still reads as 3500 K
+        assert_eq!(kelvin([0xfe, 0xc9, 0x88]), Some(3500));
+        // Not one of the desk's whites
+        assert_eq!(kelvin([0xff, 0x00, 0x00]), None);
+        assert_eq!(kelvin_from_reported_colour(&[], [0xff, 0xd5, 0xa1]), None);
+        // Every step has its own colour
+        for pair in H2800_DESK_WHITES.windows(2) {
+            assert_ne!(pair[0].1, pair[1].1);
+            assert_eq!(kelvin(pair[0].1), Some(pair[0].0));
+        }
     }
 
     #[test]
@@ -976,8 +1091,42 @@ mod test {
         assert!(quirk.hardware_settings);
     }
 
+    /// <https://github.com/wez/govee2mqtt/issues/173>: the H7180 is
+    /// account-API-only, so its quirk must claim nothing beyond its
+    /// identity. Every capability assertion here is deliberate: there
+    /// is no public evidence for any control, and a `true` sneaking in
+    /// would fabricate one.
+    #[test]
+    fn h7180_is_a_recognized_rice_cooker_with_no_fabricated_controls() {
+        let Some(quirk) = resolve_quirk("H7180") else {
+            panic!("H7180 quirk must be registered");
+        };
+
+        assert_eq!(
+            quirk.device_type,
+            DeviceType::Other("devices.types.rice_cooker".to_string())
+        );
+        assert!(!quirk.supports_rgb);
+        assert!(!quirk.supports_brightness);
+        assert!(quirk.color_temp_range.is_none());
+        assert!(!quirk.lan_api_capable);
+        assert!(!quirk.ble_only);
+        assert!(!quirk.iot_api_supported);
+        assert!(quirk.show_as_preset_buttons.is_none());
+    }
+
+    #[test]
+    fn h6054_is_controlled_over_iot() {
+        // wez/govee2mqtt#403: the Platform API accepts its colour and drops it
+        let quirk = resolve_quirk("H6054").expect("H6054 quirk");
+        assert!(quirk.iot_api_supported);
+        assert!(quirk.supports_rgb);
+        assert!(!quirk.lan_api_capable);
+    }
+
     #[test]
     fn video_mode_skus_include_h6054_and_h6098() {
+        assert!(sku_supports_video_mode("H605C"));
         assert!(sku_supports_video_mode("H6054"));
         assert!(sku_supports_video_mode("H6098"));
         assert!(!sku_supports_video_mode("H6001"));
