@@ -37,7 +37,15 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: fifty-sixth pre-release
+## Status: fifty-seventh pre-release
+
+On 2026-12-14: a moisture binary sensor for leak sensors, driven by the probe
+readings in their event metadata (revived#45). Whether the H5059's events reach
+the bridge is not yet known.
+
+---
+
+## Earlier status: fifty-sixth pre-release
 
 On 2026-12-14: a group's light entity switches it off with the power switch
 (it sent brightness 0, which Govee raises to 1), and the bridge keeps the

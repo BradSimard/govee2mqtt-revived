@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fifty-sixth pre-release
+# Govee to MQTT (Revived): fifty-seventh pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,16 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fifty-sixth pre-release
+
+* **A wet or dry sensor for leak sensors (H5059).** Each has a new **Moisture**
+  entity beside its Leak event. Asked for by khilzinger (#45). It is unknown
+  until the sensor first reports after the bridge starts, and needs a Govee API
+  key.
+
+**Not tried on a sensor, so do not rely on it to warn you of a leak until you
+have seen it turn wet and dry on yours.** Keep Govee's own alerts on.
 
 ## New since the fifty-fifth pre-release
 

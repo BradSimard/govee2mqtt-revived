@@ -1,5 +1,11 @@
 # Changelog
 
+## Fifty-seventh pre-release
+
+- Leak sensors (H5059) have a Moisture sensor showing wet or dry (untried)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fifty-sixth pre-release
 
 - Turning a group off in Home Assistant turns it off (it only dimmed)

@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fifty-seventh pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| An H5059 leak sensor | Wet its probes, wait, then dry them | Whether Moisture turns to wet and then to dry, and how long each takes |
+
 New in the fifty-sixth pre-release:
 
 | You have | Try | Tell us |
