@@ -43,7 +43,25 @@ devices are:
 2. Enter those IPs in the `scan` field (comma-separated), e.g.
    `10.0.0.50,10.0.0.51`.
 
-### 3. Check your router settings
+### 3. Devices on another subnet or VLAN
+
+Multicast and broadcast discovery do not cross from one subnet to
+another, so devices on a separate subnet or VLAN (for example an IoT
+network) are not found, even when Home Assistant can ping them. A scan
+sent to a device directly does cross, as long as the router allows it.
+
+Enter the devices' subnet in the `scan` field, e.g. `192.168.10.0/24`
+(`GOVEE_LAN_SCAN=192.168.10.0/24` in Docker). Govee2MQTT then sends a
+discovery message to every address in it, so the devices need no static
+IPs. A subnet can be at most a /22 (1022 addresses); list several
+smaller ones if you need more. Subnets and single IPs can be mixed.
+
+Devices answer to UDP port 4002 on the Govee2MQTT host, from a
+different port than the one the scan was sent from. A firewall between
+the subnets must allow that traffic (UDP from the device subnet to port
+4002), or no reply arrives.
+
+### 4. Check your router settings
 
 - Some routers block multicast traffic between Wi-Fi and wired networks.
   Look for "multicast" or "IGMP" settings in your router's admin panel.

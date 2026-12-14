@@ -101,7 +101,7 @@ multicast traffic. Try these alternatives in order:
 |CLI|ENV|App Config|Default|What it does|
 |---|---|----------|-------|------------|
 |`--broadcast-all`|`GOVEE_LAN_BROADCAST_ALL=true`|`broadcast_all`|*(off)*|Sends discovery to every network interface on your system. **Try this first** if multicast doesn't work.|
-|`--scan`|`GOVEE_LAN_SCAN=10.0.0.1,10.0.0.2`|`scan`|*(none)*|Sends discovery directly to specific device IPs. Assign your Govee devices static IPs in your router first, then list them here (comma-separated).|
+|`--scan`|`GOVEE_LAN_SCAN=10.0.0.1,192.168.10.0/24`|`scan`|*(none)*|Sends discovery directly to specific device IPs or to every host of an IPv4 subnet (comma-separated). A subnet finds devices on another subnet or VLAN without static IPs; it may be at most a /22 (1022 hosts). For single IPs, assign your Govee devices static IPs in your router first.|
 |`--no-multicast`|`GOVEE_LAN_NO_MULTICAST=true`|`no_multicast`|*(off)*|Disables the default multicast discovery. Only use this together with one of the alternatives above.|
 |`--global-broadcast`|`GOVEE_LAN_BROADCAST_GLOBAL=true`|`global_broadcast`|*(off)*|Sends discovery to 255.255.255.255. Rarely helps if multicast already fails.|
 
