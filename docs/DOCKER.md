@@ -47,7 +47,7 @@ TZ=America/Phoenix
 name: govee2mqtt
 services:
   govee2mqtt:
-    image: ghcr.io/bradsimard/govee2mqtt-revived:latest
+    image: gossamersolid/govee2mqtt-revived:latest
     container_name: govee2mqtt
     restart: unless-stopped
     env_file:

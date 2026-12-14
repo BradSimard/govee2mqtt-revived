@@ -47,7 +47,7 @@ To go back, stop this app and start the old one.
 ### Docker Compose
 
 1. `docker compose down` (without `-v`).
-2. Change the image to `ghcr.io/bradsimard/govee2mqtt-revived:latest`. Keep
+2. Change the image to `gossamersolid/govee2mqtt-revived:latest`. Keep
    your `.env` file and any volumes.
 3. `docker compose up -d`
 

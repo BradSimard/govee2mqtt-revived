@@ -336,7 +336,7 @@ beyond the local network.
 | `build.yml` | After tests: cross-compiles and publishes images; builds the add-on on tags |
 | `no-response.yml` | Closes issues awaiting a reply |
 
-Image names under `ghcr.io/bradsimard/`:
+Image names on Docker Hub under `gossamersolid/` (secret `DOCKERHUB_TOKEN`):
 
 - `govee2mqtt-revived:latest`, `:main`, `:standalone-<tag>`: standalone
 - `govee2mqtt-revived:<tag>`: multi-arch add-on, which Supervisor pulls

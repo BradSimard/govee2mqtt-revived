@@ -63,7 +63,7 @@ in [Installing the add-on](docs/ADDON.md).
 ### Docker
 
 ```
-ghcr.io/bradsimard/govee2mqtt-revived:latest
+gossamersolid/govee2mqtt-revived:latest
 ```
 
 See [Running it in Docker](docs/DOCKER.md).
@@ -99,7 +99,7 @@ To go back, stop this add-on and start the old one.
 
 1. Stop the old container: `docker compose down` (without `-v`).
 2. In `docker-compose.yml`, change the image to
-   `ghcr.io/bradsimard/govee2mqtt-revived:latest`. Keep your `.env` file and
+   `gossamersolid/govee2mqtt-revived:latest`. Keep your `.env` file and
    any volumes.
 3. Start it: `docker compose up -d`
 
