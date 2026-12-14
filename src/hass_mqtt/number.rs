@@ -231,10 +231,10 @@ pub async fn mqtt_number_command(
 /// Sensitivity used the next time a `Music:` effect is selected, and sent at
 /// once to a light that plays a style it switches to over LAN.
 ///
-/// Reports a stored preference rather than device state, because Govee exposes
-/// no readback: `GET /user/devices` answers `""` for `musicMode` on lights, and
-/// the `aa 05 13` BLE triple only tracks BLE/LAN writes. Writing the slider
-/// therefore sends nothing to the device; see `Device::set_music_sensitivity`.
+/// Mostly a stored preference rather than device state: the Platform API has no
+/// readback (`GET /user/devices` answers `""` for `musicMode` on lights). On a
+/// light that switches styles over LAN, the `aa 05 13` report holds the value
+/// the bridge writes, and the entity follows it.
 pub struct MusicSensitivityNumber {
     number: NumberConfig,
     device_id: String,
@@ -590,8 +590,8 @@ async fn store_music_sensitivity(
     value: u8,
 ) -> anyhow::Result<()> {
     // Share the device's control semaphore without scheduling a device poll:
-    // preferences send no device command, but still need ordering against a
-    // concurrent scene selection and other slider writes.
+    // storing a preference sends no device command, but still needs ordering
+    // against a concurrent scene selection and other slider writes.
     let permit = state.acquire_device_update_permit(device).await?;
     log::info!(
         "Storing music sensitivity {value} for {device}; it goes with the next \
@@ -721,10 +721,9 @@ pub async fn mqtt_music_sensitivity_command(
     Params(IdParameter { id }): Params<IdParameter>,
     State(state): State<StateHandle>,
 ) -> anyhow::Result<()> {
-    // Read-only resolver on purpose: this stores a preference and sends
-    // nothing. Taking the control coordinator would hold the per-device permit
-    // and schedule a `poll_after_control` Platform API request 5s after every
-    // slider move.
+    // Read-only resolver on purpose: this makes no Platform API call. Taking
+    // the control coordinator would hold the per-device permit and schedule a
+    // `poll_after_control` Platform API request 5s after every slider move.
     // A preference update only changes this entity. Publishing it directly
     // avoids rebuilding and notifying every entity for the device.
     let client = state.get_hass_client().await.map(Arc::new);
