@@ -1,7 +1,7 @@
 // The "Report a problem" page. Text from the report is only ever assigned with
 // textContent or as a URL parameter, never as HTML.
 
-const ISSUES = "https://github.com/fleshinachair/govee2mqtt-revived/issues/new";
+const ISSUES = "https://github.com/BradSimard/govee2mqtt-revived/issues/new";
 
 const output = document.getElementById("report");
 const models = document.getElementById("model");

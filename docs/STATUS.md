@@ -6,7 +6,7 @@ Updated on 2026-12-14 for what has been added since.
 
 **"Fixed here" does not mean confirmed.** Almost nothing has been tried against
 the reporter's hardware or account. If one of these is yours,
-[tell us what happens](https://github.com/fleshinachair/govee2mqtt-revived/issues).
+[tell us what happens](https://github.com/BradSimard/govee2mqtt-revived/issues).
 
 All 324 open issues have been sorted below. Most were judged from the title, the
 start of the report and the latest replies, and were not reproduced.

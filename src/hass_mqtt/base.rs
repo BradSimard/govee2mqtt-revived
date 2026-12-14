@@ -4,7 +4,7 @@ use crate::version_info::govee_version;
 use serde::Serialize;
 
 const MODEL: &str = "gv2mqtt";
-const URL: &str = "https://github.com/fleshinachair/govee2mqtt-revived";
+const URL: &str = "https://github.com/BradSimard/govee2mqtt-revived";
 
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct EntityConfig {

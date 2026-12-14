@@ -37,7 +37,7 @@ COPY --from=builder --chown=govee:govee /data /data
 COPY assets /app/assets
 
 USER govee:govee
-LABEL org.opencontainers.image.source="https://github.com/fleshinachair/govee2mqtt-revived"
+LABEL org.opencontainers.image.source="https://github.com/BradSimard/govee2mqtt-revived"
 ENV \
   RUST_BACKTRACE=full \
   PATH=/app:$PATH \

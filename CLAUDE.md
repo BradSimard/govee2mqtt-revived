@@ -10,7 +10,7 @@ Unconfirmed hardware observations from a contributor are in
 
 | Remote | Repository | Role |
 |---|---|---|
-| `origin` | `fleshinachair/govee2mqtt-revived` | This fork |
+| `origin` | `BradSimard/govee2mqtt-revived` | This fork |
 | `upstream` | `wez/govee2mqtt` | Original project |
 | `extended` | `florianhorner/govee2mqtt-extended` | Sibling fork we cherry-pick from |
 
@@ -336,7 +336,7 @@ beyond the local network.
 | `build.yml` | After tests: cross-compiles and publishes images; builds the add-on on tags |
 | `no-response.yml` | Closes issues awaiting a reply |
 
-Image names under `ghcr.io/fleshinachair/`:
+Image names under `ghcr.io/bradsimard/`:
 
 - `govee2mqtt-revived:latest`, `:main`, `:standalone-<tag>`: standalone
 - `govee2mqtt-revived:<tag>`: multi-arch add-on, which Supervisor pulls

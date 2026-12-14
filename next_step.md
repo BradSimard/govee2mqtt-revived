@@ -952,7 +952,7 @@ Neither Phase 1 nor a clean Phase 2a PR resolves these. Each needs a test.
 
 ## Phase 4: CI/CD, Docker, and rebrand (done, unpublished)
 
-Add-on `govee2mqtt_revived`, image `ghcr.io/fleshinachair/govee2mqtt-revived`.
+Add-on `govee2mqtt_revived`, image `ghcr.io/bradsimard/govee2mqtt-revived`.
 Publishing steps are at the top of this file.
 
 Left for later:

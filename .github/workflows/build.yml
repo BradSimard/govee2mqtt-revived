@@ -28,7 +28,7 @@ on:
 # Add-on image: the same name tagged <release> only, assembled from
 # <arch>-govee2mqtt-revived. Keep the two tag sets distinct.
 env:
-  IMAGE: ghcr.io/fleshinachair/govee2mqtt-revived
+  IMAGE: ghcr.io/bradsimard/govee2mqtt-revived
 
 jobs:
   test:
@@ -183,7 +183,7 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
           context: addon
-          image: ghcr.io/fleshinachair/${{ matrix.arch }}-govee2mqtt-revived
+          image: ghcr.io/bradsimard/${{ matrix.arch }}-govee2mqtt-revived
           image-tags: |
             ${{ github.ref_name }}
             latest
@@ -195,12 +195,12 @@ jobs:
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
           build-args: |
             BUILD_FROM=ghcr.io/home-assistant/${{ matrix.arch }}-base-debian:bookworm
-            GOVEE_IMAGE=ghcr.io/fleshinachair/govee2mqtt-revived:standalone-${{ github.ref_name }}
+            GOVEE_IMAGE=ghcr.io/bradsimard/govee2mqtt-revived:standalone-${{ github.ref_name }}
           labels: |
             io.hass.type=addon
             io.hass.name=Govee to MQTT (Revived)
             io.hass.description=Control Govee devices from Home Assistant via MQTT
-            io.hass.url=https://github.com/fleshinachair/govee2mqtt-revived
+            io.hass.url=https://github.com/BradSimard/govee2mqtt-revived
             org.opencontainers.image.title=Govee to MQTT (Revived)
             org.opencontainers.image.licenses=MIT
 
@@ -253,7 +253,7 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
           context: addon
-          image: ghcr.io/fleshinachair/${{ matrix.arch }}-govee2mqtt-revived
+          image: ghcr.io/bradsimard/${{ matrix.arch }}-govee2mqtt-revived
           image-tags: test
           version: test
           push: "false"

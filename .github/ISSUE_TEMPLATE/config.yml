@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Frequently Asked Questions
-    url: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/docs/FAQ.md
+    url: https://github.com/BradSimard/govee2mqtt-revived/blob/main/docs/FAQ.md
     about: Please check this before creating an issue.

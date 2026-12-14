@@ -5,7 +5,7 @@ the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/).
 
 **This is a pre-release for testers.** Take a Home Assistant backup first, and
 report problems in
-[Issues](https://github.com/fleshinachair/govee2mqtt-revived/issues).
+[Issues](https://github.com/BradSimard/govee2mqtt-revived/issues).
 
 ## Setup
 
@@ -20,7 +20,7 @@ report problems in
 4. Start it and check the **Log** tab.
 
 Every setting is described in the
-[configuration reference](https://github.com/fleshinachair/govee2mqtt-revived/blob/main/docs/CONFIG.md).
+[configuration reference](https://github.com/BradSimard/govee2mqtt-revived/blob/main/docs/CONFIG.md).
 
 ## Migrating from `wez/govee2mqtt` (Zero Entity Loss)
 
@@ -47,7 +47,7 @@ To go back, stop this app and start the old one.
 ### Docker Compose
 
 1. `docker compose down` (without `-v`).
-2. Change the image to `ghcr.io/fleshinachair/govee2mqtt-revived:latest`. Keep
+2. Change the image to `ghcr.io/bradsimard/govee2mqtt-revived:latest`. Keep
    your `.env` file and any volumes.
 3. `docker compose up -d`
 
@@ -91,7 +91,7 @@ wait for the code.
 
 ## Reporting a problem
 
-[What to test](https://github.com/fleshinachair/govee2mqtt-revived/blob/main/TESTING.md)
+[What to test](https://github.com/BradSimard/govee2mqtt-revived/blob/main/TESTING.md)
 lists what has not been tried on real hardware.
 
 Choose **Open web UI** on this app's page, then **Report a problem**. It builds a
@@ -108,4 +108,4 @@ Wez Furlong wrote [govee2mqtt](https://github.com/wez/govee2mqtt). Much of what
 this app adds was developed in Florian Horner's
 [govee2mqtt-extended](https://github.com/florianhorner/govee2mqtt-extended).
 Everyone is credited in the
-[README](https://github.com/fleshinachair/govee2mqtt-revived#credits).
+[README](https://github.com/BradSimard/govee2mqtt-revived#credits).
