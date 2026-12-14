@@ -1111,10 +1111,14 @@ impl Device {
     }
 
     pub fn set_http_device_info(&mut self, info: HttpDeviceInfo) {
-        self.http_device_info.replace(info);
+        let first = self.http_device_info.replace(info).is_none();
         self.last_http_device_update.replace(Utc::now());
         // A music style reported before the Platform API's styles were known
-        // can be named now
+        // can be named now. Only now: the device list is fetched again every
+        // few minutes, and an old report must not come back with it
+        if !first {
+            return;
+        }
         if let Some(report @ LightModeReport::Music { .. }) = self.reported_light_mode {
             self.apply_light_mode_report(report);
         }
@@ -1492,6 +1496,16 @@ impl Device {
         if just_commanded {
             return;
         }
+        // On a light whose styles the bridge switches over LAN, the reported
+        // sensitivity is the one the bridge writes, so the Music Sensitivity
+        // entity shows the light's own value, a change made in the Govee app
+        // included. Taken as the report arrives: applying a report again, to
+        // name its style, must not undo a value set since
+        if let LightModeReport::Music { sensitivity, .. } = report {
+            if crate::music::reports_written_sensitivity(&self.sku) && sensitivity <= 100 {
+                self.music_sensitivity = Some(sensitivity);
+            }
+        }
         self.reported_light_mode = Some(report);
         self.apply_light_mode_report(report);
     }
@@ -1514,31 +1528,20 @@ impl Device {
                     }
                 }
             },
-            LightModeReport::Music { style, sensitivity } => {
-                // On a light whose styles the bridge switches over LAN, the
-                // reported sensitivity is the one the bridge writes, so the
-                // Music Sensitivity entity shows the light's own value, a
-                // change made in the Govee app included
-                if crate::music::reports_written_sensitivity(&self.sku) && sensitivity <= 100 {
-                    self.music_sensitivity = Some(sensitivity);
+            LightModeReport::Music { style, .. } => match self.offered_music_effect(style) {
+                Some(name) => {
+                    self.active_scene = Some(name);
+                    self.scene_from_report = true;
                 }
-                match self.offered_music_effect(style) {
-                    Some(name) => {
-                        self.active_scene = Some(name);
-                        self.scene_from_report = true;
-                    }
-                    // As for a scene code with no name: a style the bridge
-                    // set stays, an effect named from an earlier report is over
-                    None => {
-                        log::debug!(
-                            "{self} reports music style {style:#04x}, which has no known name"
-                        );
-                        if self.scene_from_report {
-                            self.forget_reported_scene();
-                        }
+                // As for a scene code with no name: a style the bridge set
+                // stays, an effect named from an earlier report is over
+                None => {
+                    log::debug!("{self} reports music style {style:#04x}, which has no known name");
+                    if self.scene_from_report {
+                        self.forget_reported_scene();
                     }
                 }
-            }
+            },
             LightModeReport::Other(mode) => {
                 if self.scene_from_report {
                     self.forget_reported_scene();
@@ -3113,6 +3116,40 @@ mod test {
             segments: [SegmentColor::default(); 4],
         });
         assert_eq!(device.zone_kelvin("desk"), Some(5000));
+    }
+
+    /// The device list is fetched again every few minutes. That must not bring
+    /// back what an old report said
+    #[test]
+    fn a_new_device_list_does_not_apply_an_old_report_again() {
+        let mut device = light_with_scene_codes();
+        device.set_http_device_info(h2800_music_info());
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 40,
+        });
+        device.set_music_sensitivity(70);
+        // The light is switched off, which ends the effect
+        device.active_scene = None;
+
+        device.set_http_device_info(h2800_music_info());
+        assert_eq!(device.music_sensitivity_value(), Some(70));
+        assert_eq!(device.active_scene_name(), None);
+    }
+
+    /// Naming a report that came early keeps a sensitivity set since
+    #[test]
+    fn naming_an_early_report_keeps_a_newer_sensitivity() {
+        let mut device = light_with_scene_codes();
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 40,
+        });
+        device.set_music_sensitivity(70);
+
+        device.set_http_device_info(h2800_music_info());
+        assert_eq!(device.active_scene_name(), Some("Music: Energic"));
+        assert_eq!(device.music_sensitivity_value(), Some(70));
     }
 
     /// The first status report can come before the Platform API's device list
