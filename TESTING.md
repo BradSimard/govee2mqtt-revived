@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the forty-seventh pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| H7180 rice cooker and a Govee account login | Start a program from the Govee app | Whether **Program** and **Set Temperature** match the cooker |
+
 New in the forty-sixth pre-release:
 
 | You have | Try | Tell us |

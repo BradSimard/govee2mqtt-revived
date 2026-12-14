@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): forty-sixth pre-release
+# Govee to MQTT (Revived): forty-seventh pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,16 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the forty-sixth pre-release
+
+* **The H7180 rice cooker has sensors** instead of appearing as an unknown
+  light: **Program** and **Set Temperature**, read-only. Needs a Govee account
+  login. They fill in once the cooker is used, and there are no controls.
+  Decoded by [cchip201](https://github.com/cchip201) from their own cooker, not
+  tried by us
+  ([govee2mqtt-extended#77](https://github.com/florianhorner/govee2mqtt-extended/pull/77),
+  wez#173).
 
 ## New since the forty-fifth pre-release
 

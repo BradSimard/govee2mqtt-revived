@@ -1,5 +1,11 @@
 # Changelog
 
+## Forty-seventh pre-release
+
+- The H7180 rice cooker has read-only Program and Set Temperature sensors (needs a Govee account login; not tried by us)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Forty-sixth pre-release
 
 - Tap-to-Run shortcuts now run their DreamView steps (needs a Govee account login and API key)

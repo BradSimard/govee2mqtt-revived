@@ -15,7 +15,16 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 ---
 
-## Status: forty-sixth pre-release
+## Status: forty-seventh pre-release
+
+On 2026-12-14: added read-only H7180 rice cooker sensors
+(govee2mqtt-extended#77). Extended pull requests not taken: 74 (dump-devices;
+command line only, and redacts a list of known keys), 76 (we have our own fix),
+81 (Purge Caches keeps the sign-in here).
+
+---
+
+## Earlier status: forty-sixth pre-release
 
 On 2026-12-14: added the Video Mode switch to the H605C (frame from
 govee2mqtt-extended#75; only the frame, not that change) and the DreamView
