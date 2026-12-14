@@ -1876,7 +1876,17 @@ impl Device {
 
     /// Whether this device gets any entities in Home Assistant
     pub fn is_announceable(&self) -> bool {
-        self.is_controllable() && !self.is_ignored()
+        self.is_controllable() && self.is_described() && !self.is_ignored()
+    }
+
+    /// Whether anything says what this device is. A Govee gateway can send
+    /// account messages of its own while no list of devices has it, and there
+    /// is nothing to offer for one.
+    fn is_described(&self) -> bool {
+        self.resolve_quirk().is_some()
+            || self.http_device_info.is_some()
+            || self.undoc_device_info.is_some()
+            || self.lan_device.is_some()
     }
 
     pub fn local_segment_protocol(&self) -> Option<LocalSegmentProtocol> {
