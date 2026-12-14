@@ -1,5 +1,11 @@
 # Changelog
 
+## Fifty-eighth pre-release
+
+- Lights have an Effect Speed control (not yet tried on a lamp)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fifty-seventh pre-release
 
 - Leak sensors (H5059) have a Moisture sensor showing wet or dry (untried)

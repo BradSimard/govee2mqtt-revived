@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fifty-eighth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A light with effects, with LAN control or a Govee account | Pick an effect, then set Effect Speed to 100, to 0 and back to 50 | Whether the speed changes, whether 50 looks like the effect as you picked it, and any effect that breaks or leaves the lamp dark |
+
 New in the fifty-seventh pre-release:
 
 | You have | Try | Tell us |

@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fifty-seventh pre-release
+# Govee to MQTT (Revived): fifty-eighth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,18 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fifty-seventh pre-release
+
+* **Effect speed (wez#190).** Lights get an **Effect Speed** control: 50% is the
+  effect as Govee made it, 0% and 100% go further than the Govee app. It shows
+  a value while an effect that has a speed is playing, and starts that effect
+  again when you move it. It needs LAN control or a Govee account login; see the
+  [FAQ](docs/FAQ.md#how-do-i-change-the-speed-of-an-effect). Built on wez#724
+  by Numline1, extended by kaisengit.
+
+**Not yet seen on a lamp.** Nothing is sent unless you move the control, and
+picking an effect works as before.
 
 ## New since the fifty-sixth pre-release
 

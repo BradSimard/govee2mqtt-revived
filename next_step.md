@@ -37,7 +37,15 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: fifty-seventh pre-release
+## Status: fifty-eighth pre-release
+
+On 2026-12-14: effect speed (wez#190), built on wez#724 and kaisengit's fork,
+not yet tried on a lamp. Next: the lamp parts for H16B0, H60B0 and H7025 as
+experimental entities, for kaisengit to test (revived#44).
+
+---
+
+## Earlier status: fifty-seventh pre-release
 
 On 2026-12-14: a moisture binary sensor for leak sensors, driven by the probe
 readings in their event metadata (revived#45). Whether the H5059's events reach
@@ -584,7 +592,7 @@ block rules for the program, so it says nothing about the lights.
 - [ ] Owner installs the second one on a real Home Assistant, migrating from
   wez's add-on, and works through `TESTING.md`
 - [ ] Invite testers
-- [ ] Owner decides on #724 and #698 (see 2c)
+- [ ] Owner decides on #698 (see 2c)
 
 ### To release again (each push needs the owner's go-ahead)
 
@@ -913,9 +921,8 @@ Held back for the owner to decide:
 - [x] **#736** Persist device identity across outages (#76). Not merged:
   replaced by a smaller change that saves Govee's last reply, so renames in the
   Govee app still reach Home Assistant. See #76 under 3a.
-- [ ] **#724** Scene effect speed. The author says it is AI generated. It
-  rewrites undocumented scene data before sending it to the device, indexes into
-  that data without bounds checks, and predates the per-model prefixes of #716.
+- [x] **#724** Scene effect speed. Taken in the fifty-eighth pre-release, with
+  the unchecked indexing rewritten.
 - [ ] **#698** H1310 fan speed and toggles (#713). The author's Home Assistant
   checks are unticked, and it overlaps the fan platform and light handling here.
 

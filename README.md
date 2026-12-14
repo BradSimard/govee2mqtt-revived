@@ -133,6 +133,7 @@ To go back, stop this add-on and start the old one.
 |-------|--------|-------------|
 |DIY Scenes|API Key|Find in the list of Effects for the light in Home Assistant|
 |Music Modes|API Key|Find in the list of Effects for the light in Home Assistant|
+|Effect Speed|LAN or IoT|An `Effect Speed` control for effects that have a speed. See the [FAQ](docs/FAQ.md#how-do-i-change-the-speed-of-an-effect)|
 |Tap-to-Run / One Click Scene|IoT|Find in the overall list of Scenes in Home Assistant, as well as under the `Govee to MQTT` device|
 |Live Device Status Updates|LAN and/or IoT|Devices typically report most changes within a couple of seconds.|
 |Light Transitions|LAN|Set `transition` (seconds) on `light.turn_on` together with a brightness. Fades of 2 seconds or more are made of stepped brightness commands; shorter ones apply at once. Any newer command ends a fade|
