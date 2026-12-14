@@ -1287,26 +1287,40 @@ fn is_fade(duration: Duration) -> bool {
 }
 
 /// Compute the brightness values to send for a ramp from `from` to `to`
-/// in `steps` linearly spaced increments.
+/// in `steps` linearly spaced increments, each with the number of the step
+/// at which it is due.
 ///
-/// The result always ends exactly at `to`, never repeats a value twice in
-/// a row (rounding can collapse adjacent steps for short ranges), and is
-/// monotonic in the direction of the ramp.
-pub fn ramp_values(from: u8, to: u8, steps: usize) -> Vec<u8> {
+/// The result always ends exactly at `to`, never repeats a value (rounding
+/// can collapse adjacent steps for short ranges, and the step numbers skip
+/// those), and is monotonic in the direction of the ramp.
+pub fn ramp_values(from: u8, to: u8, steps: usize) -> Vec<(u32, u8)> {
     let steps = steps.max(1);
-    let mut values = Vec::with_capacity(steps);
+    let mut values: Vec<(u32, u8)> = Vec::with_capacity(steps);
 
     for i in 1..=steps {
         let v = from as f64 + (to as f64 - from as f64) * (i as f64 / steps as f64);
         let v = v.round().clamp(0.0, 255.0) as u8;
-        if values.last() != Some(&v) {
-            values.push(v);
+        if values.last().map(|(_, last)| *last) != Some(v) {
+            values.push((i as u32, v));
         }
     }
-    if values.last() != Some(&to) {
-        values.push(to);
-    }
     values
+}
+
+/// When to send the step numbered `step` of a ramp that began at `started`.
+/// Counting from the start keeps the time each command takes from adding up,
+/// and a step that is late still waits out the LAN API's minimum interval.
+fn ramp_step_due(
+    started: tokio::time::Instant,
+    interval: Duration,
+    step: u32,
+    last_sent: Option<tokio::time::Instant>,
+) -> tokio::time::Instant {
+    let due = started + interval * step;
+    match last_sent {
+        Some(sent) => due.max(sent + TRANSITION_MIN_INTERVAL),
+        None => due,
+    }
 }
 
 /// Honor HA's `transition` attribute with a series of brightness commands,
@@ -1330,9 +1344,11 @@ async fn ramp_brightness(
         "Transitioning {device} brightness {from} -> {to} over {duration:?} in {steps} steps"
     );
 
-    for value in values {
+    let started = tokio::time::Instant::now();
+    let mut last_sent = None;
+    for (step, value) in values {
         if interval > Duration::ZERO {
-            tokio::time::sleep(interval).await;
+            tokio::time::sleep_until(ramp_step_due(started, interval, step, last_sent)).await;
         }
         let _permit = state.acquire_device_update_permit(&device).await?;
         if state.control_generation(&device.id).await != generation {
@@ -1340,6 +1356,7 @@ async fn ramp_brightness(
             return Ok(());
         }
         let current = state.device_by_id(&device.id).await;
+        last_sent = Some(tokio::time::Instant::now());
         state
             .device_set_brightness(current.as_ref().unwrap_or(&device), value)
             .await?;
@@ -3342,23 +3359,40 @@ mod transition_test {
     #[test]
     fn ramp_values_endpoints_and_monotonicity() {
         let up = ramp_values(10, 100, 10);
-        assert_eq!(up.first(), Some(&19));
-        assert_eq!(up.last(), Some(&100));
-        assert!(up.windows(2).all(|w| w[0] < w[1]));
+        assert_eq!(up.first(), Some(&(1, 19)));
+        assert_eq!(up.last(), Some(&(10, 100)));
+        assert!(up.windows(2).all(|w| w[0].1 < w[1].1));
 
         let down = ramp_values(100, 10, 10);
-        assert_eq!(down.last(), Some(&10));
-        assert!(down.windows(2).all(|w| w[0] > w[1]));
+        assert_eq!(down.last(), Some(&(10, 10)));
+        assert!(down.windows(2).all(|w| w[0].1 > w[1].1));
 
         // No-op ramps and degenerate step counts still land exactly on target
-        assert_eq!(ramp_values(50, 50, 10), vec![50]);
-        assert_eq!(ramp_values(0, 100, 0), vec![100]);
+        assert_eq!(ramp_values(50, 50, 10), vec![(1, 50)]);
+        assert_eq!(ramp_values(0, 100, 0), vec![(1, 100)]);
 
         // When rounding collapses steps for a tiny range we never emit
-        // the same value twice in a row, and we always finish on target
-        let small = ramp_values(10, 12, 20);
-        assert_eq!(small.last(), Some(&12));
-        assert!(small.windows(2).all(|w| w[0] != w[1]));
+        // the same value twice, and each keeps the time it was due
+        assert_eq!(ramp_values(10, 12, 20), vec![(1, 10), (5, 11), (15, 12)]);
+    }
+
+    #[test]
+    fn ramp_steps_are_timed_from_the_start() {
+        let started = tokio::time::Instant::now();
+        let at = |ms| started + Duration::from_millis(ms);
+        let interval = Duration::from_millis(1500);
+
+        assert_eq!(ramp_step_due(started, interval, 1, None), at(1500));
+        // A command that was slow to answer does not push the next one back
+        assert_eq!(
+            ramp_step_due(started, interval, 3, Some(at(3000))),
+            at(4500)
+        );
+        // but a late one keeps the minimum distance to the one before
+        assert_eq!(
+            ramp_step_due(started, interval, 3, Some(at(4200))),
+            at(5200)
+        );
     }
 
     /// A superseded ramp must not touch the device. This device has no way to
