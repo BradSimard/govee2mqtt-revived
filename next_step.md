@@ -37,7 +37,16 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: fifty-fourth pre-release
+## Status: fifty-fifth pre-release
+
+On 2026-12-14: groups take white temperature (Govee names the capability
+without the "K" there), devices nothing describes get no entities (revived#46),
+and the H5059's event is named Leak (revived#45). A wet or dry sensor for it
+waits on what its event reports.
+
+---
+
+## Earlier status: fifty-fourth pre-release
 
 On 2026-12-14: five fixes. A scene set from Home Assistant is published at once,
 LAN power commands are sent again when unconfirmed, fades keep to their length,

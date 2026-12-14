@@ -1,5 +1,13 @@
 # Changelog
 
+## Fifty-fifth pre-release
+
+- Groups have white temperature
+- Gateways no longer appear as empty devices
+- The H5059 leak sensor's event is named Leak
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fifty-fourth pre-release
 
 - A new effect shows in Home Assistant at once

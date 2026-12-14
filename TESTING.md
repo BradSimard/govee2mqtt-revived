@@ -66,6 +66,14 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fifty-fifth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A Govee group | Set a warm white, then a cool white | Whether the lights follow |
+| An H5059 leak sensor | Wet its probes, then dry them | What the Leak event shows each time, if anything |
+| A Govee gateway | Look for it among the MQTT devices | Whether anything you used is gone |
+
 New in the fifty-fourth pre-release:
 
 | You have | Try | Tell us |

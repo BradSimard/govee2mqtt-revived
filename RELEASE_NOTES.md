@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fifty-fourth pre-release
+# Govee to MQTT (Revived): fifty-fifth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,21 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fifty-fourth pre-release
+
+Three fixes.
+
+* **White temperature for groups.** A Govee group only offered colour, in Home
+  Assistant and on the web page. It now has white temperature too, and **None**
+  in its effect list gives warm white instead of plain white.
+* **No more empty gateway devices.** A gateway could appear in Home Assistant,
+  outside every area, with nothing but a status sensor. Reported by khilzinger
+  (#46).
+* **A leak sensor's event is named Leak** instead of "Body Appeared" (H5059,
+  #45).
+
+The group and sensor changes have not been tried by us on real devices.
 
 ## New since the fifty-third pre-release
 
