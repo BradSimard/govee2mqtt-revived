@@ -1839,6 +1839,10 @@ pub fn video_mode_on_frame() -> Base64HexBytes {
 pub fn video_mode_on_frame_for_sku(sku: &str) -> Base64HexBytes {
     match sku {
         "H6054" => Base64HexBytes::with_bytes(vec![0x33, 0x05, 0x00, 0x00, 0x01, 0x32, 0x00, 0x02]),
+        // Whole screen, movie style, full saturation. Tried on an H605C by
+        // cchip201 (florianhorner/govee2mqtt-extended#75): it went dark on a
+        // black screen, and a colour write lit it again
+        "H605C" => Base64HexBytes::with_bytes(vec![0x33, 0x05, 0x00, 0x01, 0x00, 0x64]),
         _ => video_mode_on_frame(),
     }
 }
@@ -2302,6 +2306,11 @@ mod test {
         assert_eq!(
             frame.base64(),
             vec!["MwUAAAgyAAIyAAAAAAAAAAAAADw=".to_string()]
+        );
+
+        assert_eq!(
+            video_mode_on_frame_for_sku("H605C").base64(),
+            vec!["MwUAAQBkAAAAAAAAAAAAAAAAAFM=".to_string()]
         );
 
         let h6054_frame = video_mode_on_frame_for_sku("H6054");
