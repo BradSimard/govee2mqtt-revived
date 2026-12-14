@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the forty-eighth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| H6054 and a Govee account login | Set a colour, then a colour temperature, then the brightness | Whether each one changes the light, and whether it still switches on and off |
+
 New in the forty-seventh pre-release:
 
 | You have | Try | Tell us |

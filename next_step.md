@@ -37,7 +37,14 @@ enough.
 
 ---
 
-## Status: forty-seventh pre-release
+## Status: forty-eighth pre-release
+
+On 2026-12-14: gave the H6054 a quirk so that it is controlled over IoT
+(wez#403; asked about on the forum). Feature freeze for 1.0 from here.
+
+---
+
+## Earlier status: forty-seventh pre-release
 
 On 2026-12-14: added read-only H7180 rice cooker sensors
 (govee2mqtt-extended#77). Extended pull requests not taken: 74 (dump-devices;

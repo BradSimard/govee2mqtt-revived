@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): forty-seventh pre-release
+# Govee to MQTT (Revived): forty-eighth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,16 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the forty-seventh pre-release
+
+* **H6054: colour and colour temperature should now work.** These commands went
+  through Govee's cloud API, which answers "success" and leaves the light as it
+  was. They now go the way the Govee app sends them, which needs a Govee account
+  login. **Not tried on an H6054** (wez#403).
+
+This is the last pre-release to add anything before 1.0; from here it is fixes
+only.
 
 ## New since the forty-sixth pre-release
 

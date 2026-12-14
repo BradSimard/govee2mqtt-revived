@@ -1,5 +1,11 @@
 # Changelog
 
+## Forty-eighth pre-release
+
+- H6054: colour and colour temperature now go over Govee's account connection, where they should apply (needs a Govee account login; not tried on an H6054)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Forty-seventh pre-release
 
 - The H7180 rice cooker has read-only Program and Set Temperature sensors (needs a Govee account login; not tried by us)
