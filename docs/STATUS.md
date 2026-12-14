@@ -2,6 +2,7 @@
 
 Numbers below are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt), as open on 2026-11-27.
+Updated on 2026-12-14 for what has been added since.
 
 **"Fixed here" does not mean confirmed.** Almost nothing has been tried against
 the reporter's hardware or account. If one of these is yours,
@@ -41,6 +42,9 @@ start of the report and the latest replies, and were not reproduced.
 | Repeated requests after "too many requests" | [#542](https://github.com/wez/govee2mqtt/issues/542) |
 | DreamView entries causing errors or hiding Tap-to-Run | [#317](https://github.com/wez/govee2mqtt/issues/317), [#352](https://github.com/wez/govee2mqtt/issues/352), [#381](https://github.com/wez/govee2mqtt/issues/381) |
 | Scene list that could not be read | [#324](https://github.com/wez/govee2mqtt/issues/324) |
+| H6054 colour and colour temperature accepted and not applied | [#403](https://github.com/wez/govee2mqtt/issues/403) |
+| H7180 rice cooker shown as an unknown light (now read-only sensors) | [#173](https://github.com/wez/govee2mqtt/issues/173) |
+| DreamView steps in Tap-to-Run dropped | [#773](https://github.com/wez/govee2mqtt/pull/773) |
 | Music mode palettes | [#705](https://github.com/wez/govee2mqtt/issues/705) |
 | Project maintenance | [#700](https://github.com/wez/govee2mqtt/issues/700), [#746](https://github.com/wez/govee2mqtt/issues/746) |
 | Wrong number of segments (a setting; the H61E5 needs none; for #543 it only removes the extra ones) | [#543](https://github.com/wez/govee2mqtt/issues/543), [#545](https://github.com/wez/govee2mqtt/issues/545), [#567](https://github.com/wez/govee2mqtt/issues/567), [#710](https://github.com/wez/govee2mqtt/issues/710), [#728](https://github.com/wez/govee2mqtt/issues/728) |
@@ -75,9 +79,9 @@ cause the report describes.
 | Parts of one light cannot be controlled separately | [#327](https://github.com/wez/govee2mqtt/issues/327), [#493](https://github.com/wez/govee2mqtt/issues/493) |
 | DIY, shared or spliced scenes and snapshots missing | [#83](https://github.com/wez/govee2mqtt/issues/83), [#165](https://github.com/wez/govee2mqtt/issues/165), [#195](https://github.com/wez/govee2mqtt/issues/195), [#274](https://github.com/wez/govee2mqtt/issues/274), [#285](https://github.com/wez/govee2mqtt/issues/285), [#290](https://github.com/wez/govee2mqtt/issues/290), [#302](https://github.com/wez/govee2mqtt/issues/302), [#318](https://github.com/wez/govee2mqtt/issues/318), [#325](https://github.com/wez/govee2mqtt/issues/325), [#335](https://github.com/wez/govee2mqtt/issues/335), [#527](https://github.com/wez/govee2mqtt/issues/527), [#532](https://github.com/wez/govee2mqtt/issues/532), [#570](https://github.com/wez/govee2mqtt/issues/570), [#727](https://github.com/wez/govee2mqtt/issues/727) |
 | Scenes or colours behave wrongly | [#128](https://github.com/wez/govee2mqtt/issues/128), [#258](https://github.com/wez/govee2mqtt/issues/258), [#298](https://github.com/wez/govee2mqtt/issues/298), [#303](https://github.com/wez/govee2mqtt/issues/303), [#304](https://github.com/wez/govee2mqtt/issues/304), [#368](https://github.com/wez/govee2mqtt/issues/368), [#447](https://github.com/wez/govee2mqtt/issues/447) |
-| Light does not respond, or shows the wrong state | [#119](https://github.com/wez/govee2mqtt/issues/119), [#157](https://github.com/wez/govee2mqtt/issues/157), [#203](https://github.com/wez/govee2mqtt/issues/203), [#270](https://github.com/wez/govee2mqtt/issues/270), [#281](https://github.com/wez/govee2mqtt/issues/281), [#309](https://github.com/wez/govee2mqtt/issues/309), [#337](https://github.com/wez/govee2mqtt/issues/337), [#361](https://github.com/wez/govee2mqtt/issues/361), [#403](https://github.com/wez/govee2mqtt/issues/403), [#426](https://github.com/wez/govee2mqtt/issues/426), [#431](https://github.com/wez/govee2mqtt/issues/431), [#462](https://github.com/wez/govee2mqtt/issues/462), [#467](https://github.com/wez/govee2mqtt/issues/467), [#485](https://github.com/wez/govee2mqtt/issues/485), [#514](https://github.com/wez/govee2mqtt/issues/514), [#568](https://github.com/wez/govee2mqtt/issues/568), [#576](https://github.com/wez/govee2mqtt/issues/576), [#586](https://github.com/wez/govee2mqtt/issues/586) |
+| Light does not respond, or shows the wrong state | [#119](https://github.com/wez/govee2mqtt/issues/119), [#157](https://github.com/wez/govee2mqtt/issues/157), [#203](https://github.com/wez/govee2mqtt/issues/203), [#270](https://github.com/wez/govee2mqtt/issues/270), [#281](https://github.com/wez/govee2mqtt/issues/281), [#309](https://github.com/wez/govee2mqtt/issues/309), [#337](https://github.com/wez/govee2mqtt/issues/337), [#361](https://github.com/wez/govee2mqtt/issues/361), [#426](https://github.com/wez/govee2mqtt/issues/426), [#431](https://github.com/wez/govee2mqtt/issues/431), [#462](https://github.com/wez/govee2mqtt/issues/462), [#467](https://github.com/wez/govee2mqtt/issues/467), [#485](https://github.com/wez/govee2mqtt/issues/485), [#514](https://github.com/wez/govee2mqtt/issues/514), [#568](https://github.com/wez/govee2mqtt/issues/568), [#576](https://github.com/wez/govee2mqtt/issues/576), [#586](https://github.com/wez/govee2mqtt/issues/586) |
 | Heaters, humidifiers, kettles, purifiers and fans | [#107](https://github.com/wez/govee2mqtt/issues/107), [#109](https://github.com/wez/govee2mqtt/issues/109), [#129](https://github.com/wez/govee2mqtt/issues/129), [#134](https://github.com/wez/govee2mqtt/issues/134), [#140](https://github.com/wez/govee2mqtt/issues/140), [#145](https://github.com/wez/govee2mqtt/issues/145), [#149](https://github.com/wez/govee2mqtt/issues/149), [#169](https://github.com/wez/govee2mqtt/issues/169), [#201](https://github.com/wez/govee2mqtt/issues/201), [#300](https://github.com/wez/govee2mqtt/issues/300), [#413](https://github.com/wez/govee2mqtt/issues/413), [#438](https://github.com/wez/govee2mqtt/issues/438), [#444](https://github.com/wez/govee2mqtt/issues/444), [#520](https://github.com/wez/govee2mqtt/issues/520), [#657](https://github.com/wez/govee2mqtt/issues/657), [#709](https://github.com/wez/govee2mqtt/issues/709), [#713](https://github.com/wez/govee2mqtt/issues/713) |
-| Models not supported yet | [#114](https://github.com/wez/govee2mqtt/issues/114), [#173](https://github.com/wez/govee2mqtt/issues/173), [#184](https://github.com/wez/govee2mqtt/issues/184), [#210](https://github.com/wez/govee2mqtt/issues/210), [#221](https://github.com/wez/govee2mqtt/issues/221), [#259](https://github.com/wez/govee2mqtt/issues/259), [#284](https://github.com/wez/govee2mqtt/issues/284), [#329](https://github.com/wez/govee2mqtt/issues/329), [#338](https://github.com/wez/govee2mqtt/issues/338), [#357](https://github.com/wez/govee2mqtt/issues/357), [#374](https://github.com/wez/govee2mqtt/issues/374), [#384](https://github.com/wez/govee2mqtt/issues/384), [#409](https://github.com/wez/govee2mqtt/issues/409), [#580](https://github.com/wez/govee2mqtt/issues/580), [#677](https://github.com/wez/govee2mqtt/issues/677) |
+| Models not supported yet | [#114](https://github.com/wez/govee2mqtt/issues/114), [#184](https://github.com/wez/govee2mqtt/issues/184), [#210](https://github.com/wez/govee2mqtt/issues/210), [#221](https://github.com/wez/govee2mqtt/issues/221), [#259](https://github.com/wez/govee2mqtt/issues/259), [#284](https://github.com/wez/govee2mqtt/issues/284), [#329](https://github.com/wez/govee2mqtt/issues/329), [#338](https://github.com/wez/govee2mqtt/issues/338), [#357](https://github.com/wez/govee2mqtt/issues/357), [#374](https://github.com/wez/govee2mqtt/issues/374), [#384](https://github.com/wez/govee2mqtt/issues/384), [#409](https://github.com/wez/govee2mqtt/issues/409), [#580](https://github.com/wez/govee2mqtt/issues/580), [#677](https://github.com/wez/govee2mqtt/issues/677) |
 
 Also unconfirmed: what happens when the login token expires on an account with
 two-step verification.
@@ -89,8 +93,7 @@ A change here touches the problem, but may not solve all of it: [#67](https://gi
 ## Reported more than once, still open
 
 Each row looks like one underlying problem. This is judged from the reports and
-has not been proven. DreamView actions in Tap-to-Run cannot be run, because
-Govee gives no command for them.
+has not been proven.
 
 | Problem | Issues |
 |---|---|
@@ -105,7 +108,7 @@ Govee gives no command for them.
 
 | Feature | Issues |
 |---|---|
-| Video, game and DreamView modes | [#334](https://github.com/wez/govee2mqtt/issues/334), [#529](https://github.com/wez/govee2mqtt/issues/529), [#611](https://github.com/wez/govee2mqtt/issues/611) |
+| Video, game and DreamView modes | [#334](https://github.com/wez/govee2mqtt/issues/334), [#529](https://github.com/wez/govee2mqtt/issues/529), [#611](https://github.com/wez/govee2mqtt/issues/611). The H605C, H6054 and H6098 have a Video Mode switch |
 | Effect speed and autoplay | [#190](https://github.com/wez/govee2mqtt/issues/190), [#331](https://github.com/wez/govee2mqtt/issues/331) |
 | A climate entity for heaters | [#166](https://github.com/wez/govee2mqtt/issues/166) |
 | More than one Govee account | [#522](https://github.com/wez/govee2mqtt/issues/522) |

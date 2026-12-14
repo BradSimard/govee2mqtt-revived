@@ -15,6 +15,28 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 ---
 
+## Road to 1.0
+
+Agreed with the owner on 2026-12-14. The forty-eighth pre-release (H6054 over
+IoT) is the last to add anything; after it, fixes only for about two weeks.
+
+- [ ] Owner runs the latest build daily at home (on 2026-12-14 they ran the
+  35th, `2026.12.10.1336`, LAN only, with no problems reported).
+- [ ] Two-step verification tried through the add-on's panel in Home Assistant.
+- [ ] A move from wez's add-on checked on the final build. Read on 2026-12-14:
+  every `unique_id` and topic pattern of wez `6f5a844` is still present; the
+  one entity that goes away is the H7180's do-nothing light.
+- [ ] No open report of a crash, a failed start or a lost entity.
+- [ ] `docs/V1.md` read by the owner, linked from the README, and
+  `docs/STATUS.md` brought up to date.
+- [ ] Release titled 1.0, keeping the date-style version number (a lower number
+  may not be offered to existing installs; not verified).
+
+After 1.0, release less often. A separate beta add-on only if that is not
+enough.
+
+---
+
 ## Status: forty-seventh pre-release
 
 On 2026-12-14: added read-only H7180 rice cooker sensors

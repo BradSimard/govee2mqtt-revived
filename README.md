@@ -73,7 +73,8 @@ See [Running it in Docker](docs/DOCKER.md).
 Your existing `light.*`, `switch.*`, `select.*`, `fan.*` and `sensor.*`
 entities, with their automations and history, carry over. Home Assistant
 identifies them by `unique_id`s derived from each device's hardware ID, and
-this fork keeps the same ones. It only adds entities.
+this fork keeps the same ones. It only adds entities, with one exception: an
+H7180 rice cooker, shown as a light that did nothing, now has sensors instead.
 
 > **Warning: never run both at the same time.** Two bridges publishing the same
 > devices to the same MQTT broker will fight over every entity, and both want
