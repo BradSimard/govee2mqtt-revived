@@ -9,7 +9,7 @@
 // 1.94 to 1.98; the code it flags is unchanged and predates that.
 #![allow(clippy::result_large_err)]
 
-use crate::hass_mqtt::light::effect_list;
+use crate::hass_mqtt::light::{effect_list, with_no_effect};
 use crate::platform_api::DeviceType;
 use crate::service::account_login::LoginRefusal;
 use crate::service::coordinator::Coordinator;
@@ -258,7 +258,10 @@ async fn device_list_effects(
 ) -> Result<Response, Response> {
     let device = resolve_device_read_only(&state, &id).await?;
 
-    let effects = effect_list(&state, &device).await.map_err(generic)?;
+    let mut effects = effect_list(&state, &device).await.map_err(generic)?;
+    if device.supports_rgb() || device.get_color_temperature_range().is_some() {
+        effects = with_no_effect(effects);
+    }
 
     Ok(Json(effects).into_response())
 }

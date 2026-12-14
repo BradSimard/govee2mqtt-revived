@@ -3,8 +3,10 @@ use crate::hass_mqtt::command_routes::{
     instantiate_route, LIGHT_COMMAND_ROUTE, LIGHT_SEGMENT_COMMAND_ROUTE,
 };
 use crate::hass_mqtt::instance::{publish_entity_config, EntityInstance};
+use crate::lan_api::DeviceColor;
 use crate::platform_api::DeviceType;
 use crate::service::device::Device as ServiceDevice;
+use crate::service::device::DeviceState;
 use crate::service::hass::{
     availability_topic, light_segment_state_topic, light_state_topic, topic_safe_id, HassClient,
 };
@@ -58,9 +60,42 @@ pub struct LightConfig {
     pub enabled_by_default: Option<bool>,
 }
 
-/// First in a light's effect list in Home Assistant: ends the effect and goes
-/// back to a single colour
+/// First in a light's effect list, in Home Assistant and on the web page: ends
+/// the effect and goes back to a single colour
 pub const NO_EFFECT: &str = "None";
+
+/// The effects with [`NO_EFFECT`] first. A list with nothing in it stays empty.
+pub fn with_no_effect(mut effects: Vec<String>) -> Vec<String> {
+    if !effects.is_empty() {
+        effects.insert(0, NO_EFFECT.to_string());
+    }
+    effects
+}
+
+/// What ends an effect: the colour temperature or colour the light last
+/// reported, or warm white where it reports neither. At most one of the two
+/// is given.
+pub fn colour_without_effect(
+    state: Option<&DeviceState>,
+    kelvin_range: Option<(u32, u32)>,
+    rgb: bool,
+) -> (Option<DeviceColor>, Option<u32>) {
+    let kelvin = state.map(|s| s.kelvin).filter(|kelvin| *kelvin > 0);
+    let color = state
+        .map(|s| s.color)
+        .filter(|color| *color != DeviceColor::default());
+    let white = DeviceColor {
+        r: 255,
+        g: 255,
+        b: 255,
+    };
+    match (kelvin, color, kelvin_range) {
+        (Some(kelvin), _, Some((min, max))) => (None, Some(kelvin.clamp(min, max))),
+        (_, Some(color), _) if rgb => (Some(color), None),
+        (_, _, Some((min, max))) => (None, Some(2700.clamp(min, max))),
+        _ => (rgb.then_some(white), None),
+    }
+}
 
 /// The effects offered for a device, to Home Assistant and on the web page:
 /// its scenes, less what `GOVEE_DISABLE_EFFECTS` and `GOVEE_ALLOWED_EFFECTS`
@@ -212,17 +247,14 @@ impl DeviceLight {
             seg = segment.map(|n| format!("-{n}")).unwrap_or_default()
         );
 
-        let mut effect_list = if segment.is_some() {
+        let effect_list = if segment.is_some() {
             vec![]
         } else {
-            effect_list(state, device).await.unwrap_or_else(|err| {
+            with_no_effect(effect_list(state, device).await.unwrap_or_else(|err| {
                 log::error!("Unable to list scenes for {device}: {err:#}");
                 vec![]
-            })
+            }))
         };
-        if !effect_list.is_empty() {
-            effect_list.insert(0, NO_EFFECT.to_string());
-        }
 
         let effect = !effect_list.is_empty();
 

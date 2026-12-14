@@ -15,7 +15,7 @@ use crate::hass_mqtt::enumerator::{
 };
 use crate::hass_mqtt::humidifier::{mqtt_device_set_work_mode, mqtt_humidifier_set_target};
 use crate::hass_mqtt::instance::EntityList;
-use crate::hass_mqtt::light::NO_EFFECT;
+use crate::hass_mqtt::light::{colour_without_effect, NO_EFFECT};
 use crate::hass_mqtt::number::mqtt_number_command;
 use crate::hass_mqtt::select::{mqtt_set_hdmi_source, mqtt_set_mode_scene};
 use crate::lan_api::DeviceColor;
@@ -1209,23 +1209,9 @@ fn leaving_effect(
         return command;
     }
 
-    let kelvin = state.map(|s| s.kelvin).filter(|kelvin| *kelvin > 0);
-    let color = state
-        .map(|s| s.color)
-        .filter(|color| *color != DeviceColor::default());
-    match (kelvin, color, kelvin_range) {
-        (Some(kelvin), _, Some((min, max))) => command.color_temp = Some(kelvin.clamp(min, max)),
-        (_, Some(color), _) if rgb => command.color = Some(color),
-        (_, _, Some((min, max))) => command.color_temp = Some(2700.clamp(min, max)),
-        _ if rgb => {
-            command.color = Some(DeviceColor {
-                r: 255,
-                g: 255,
-                b: 255,
-            })
-        }
-        _ => {}
-    }
+    let (color, color_temp) = colour_without_effect(state, kelvin_range, rgb);
+    command.color = color;
+    command.color_temp = color_temp;
     command
 }
 

@@ -370,7 +370,10 @@ export class DeviceList extends LitElement {
     if (names.length === 0) {
       return nothing;
     }
-    const current = this._shown(item.id, 'effect', item.state?.scene ?? '');
+    // With no effect playing, "None" is what is chosen, where it is offered
+    const none = names[0] === 'None';
+    const current =
+      this._shown(item.id, 'effect', item.state?.scene ?? '') || (none ? 'None' : '');
     // Something set elsewhere, or ruled out by the settings, is still shown
     const options = current && !names.includes(current) ? [current, ...names] : names;
 
@@ -380,7 +383,8 @@ export class DeviceList extends LitElement {
         data-id=${item.id}
         aria-label="Effect for ${item.name}"
         @change=${this._set_effect}>
-        <option value="" disabled .selected=${live(!current)}>Choose…</option>
+        ${none ? nothing : html`
+          <option value="" disabled .selected=${live(!current)}>Choose…</option>`}
         ${repeat(options, (name) => name, (name) => html`
           <option value=${name} .selected=${live(name === current)}>${name}</option>`)}
       </select>`;

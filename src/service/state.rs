@@ -1,6 +1,7 @@
 use crate::ble::{
     Base64HexBytes, SetElementToggle, SetHumidifierMode, SetHumidifierNightlightParams,
 };
+use crate::hass_mqtt::light::{colour_without_effect, NO_EFFECT};
 use crate::lan_api::{
     Client as LanClient, DeviceColor, DeviceStatus as LanDeviceStatus, LanDevice,
 };
@@ -2226,6 +2227,24 @@ impl State {
             .await
     }
 
+    /// Ends the effect by sending a single colour, see
+    /// [`colour_without_effect`]
+    pub async fn device_end_effect(self: &Arc<Self>, device: &Device) -> anyhow::Result<()> {
+        let colour = colour_without_effect(
+            device.device_state().as_ref(),
+            device.get_color_temperature_range(),
+            device.supports_rgb(),
+        );
+        match colour {
+            (_, Some(kelvin)) => self.device_set_color_temperature(device, kelvin).await,
+            (Some(color), None) => {
+                self.device_set_color_rgb(device, color.r, color.g, color.b)
+                    .await
+            }
+            (None, None) => Ok(()),
+        }
+    }
+
     /// Set a scene, optionally carrying the Platform API's single music-mode
     /// colour. The colour only has meaning for `Music:` effects; other scene
     /// and LAN paths retain their existing behaviour.
@@ -2235,6 +2254,9 @@ impl State {
         scene: &str,
         music_color: Option<DeviceColor>,
     ) -> anyhow::Result<()> {
+        if scene == NO_EFFECT {
+            return self.device_end_effect(device).await;
+        }
         // TODO: some plumbing to maintain offline scene controls for preferred-LAN control
         if let Some(style) = device.lan_music_style(scene) {
             // Read fresh, as the Platform API path below does
