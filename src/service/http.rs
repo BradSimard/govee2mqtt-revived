@@ -246,12 +246,6 @@ async fn activate_scene(state: &StateHandle, id: &str, scene: &str) -> Result<Re
         .await
         .map_err(generic)?;
 
-    // A LAN scene change is not read back, so tell Home Assistant now rather
-    // than at the next poll
-    if let Err(err) = state.notify_of_state_change(&device.id).await {
-        log::warn!("Unable to report the new scene of {device}: {err:#}");
-    }
-
     Ok(response_with_code(StatusCode::OK, "ok"))
 }
 

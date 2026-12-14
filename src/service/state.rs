@@ -2257,6 +2257,22 @@ impl State {
         if scene == NO_EFFECT {
             return self.device_end_effect(device).await;
         }
+        self.send_scene(device, scene, music_color).await?;
+        // A scene is not read back, so report it now rather than at the next
+        // poll, which can be half a minute away
+        if let Err(err) = self.notify_of_state_change(&device.id).await {
+            log::warn!("Unable to report the new scene of {device}: {err:#}");
+        }
+        Ok(())
+    }
+
+    /// Sends a scene by whichever way this device takes it
+    async fn send_scene(
+        self: &Arc<Self>,
+        device: &Device,
+        scene: &str,
+        music_color: Option<DeviceColor>,
+    ) -> anyhow::Result<()> {
         // TODO: some plumbing to maintain offline scene controls for preferred-LAN control
         if let Some(style) = device.lan_music_style(scene) {
             // Read fresh, as the Platform API path below does
