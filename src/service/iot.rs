@@ -1,4 +1,5 @@
 use crate::ble::{Base64HexBytes, GoveeBlePacket, HumidifierAutoMode, NotifyHumidifierMode};
+use crate::iot_fan::IotFanFrame;
 use crate::lan_api::{DeviceColor, DeviceStatus};
 use crate::platform_api::{from_json, DeviceType};
 use crate::service::device::{reported_brightness_percent, Device};
@@ -704,7 +705,13 @@ fn merge_iot_packet(device: &mut Device, sku: &str, packet: &Packet) {
 
     if let Some(op) = &packet.op {
         let is_light = matches!(device.device_type(), DeviceType::Light);
+        let iot_fan_speeds = device.iot_fan_speeds();
         for cmd in &op.command {
+            if let Some(max_speed) = iot_fan_speeds {
+                if let Some(frame) = IotFanFrame::parse(cmd.as_bytes(), max_speed) {
+                    device.iot_fan.apply(frame);
+                }
+            }
             if is_light {
                 if let Some(report) = cmd.light_mode_report() {
                     device.set_reported_light_mode(report);
@@ -1264,6 +1271,26 @@ mod test {
         .unwrap();
         merge_iot_packet(&mut device, "H7160", &packet);
         assert_eq!(device.active_scene_name(), None);
+    }
+
+    /// An H7105 tower fan's status report, then what it pushed when its speed
+    /// was set to 7 in the Govee app (upstream wez/govee2mqtt#237)
+    #[test]
+    fn h7105_reports_power_and_speed() {
+        let mut device = Device::new("H7105", "AA:BB:CC:DD:EE:FF:11:22");
+        let status: Packet =
+            from_json(include_str!("../../test-data/h7105-iot-status.json")).unwrap();
+        merge_iot_packet(&mut device, "H7105", &status);
+        assert_eq!(device.device_state().map(|s| s.on), Some(true));
+        assert_eq!(device.iot_fan.current_speed(), Some(6));
+        // Its `aa 05 04 0c` is not a light scene
+        assert_eq!(device.active_scene_name(), None);
+
+        let push: Packet =
+            from_json(include_str!("../../test-data/h7105-iot-speed-push.json")).unwrap();
+        merge_iot_packet(&mut device, "H7105", &push);
+        assert_eq!(device.iot_fan.current_speed(), Some(7));
+        assert_eq!(device.device_state().map(|s| s.on), Some(true));
     }
 
     /// What an H2800 pushed when a scene was picked in the Govee app: the

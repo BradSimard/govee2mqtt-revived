@@ -176,6 +176,10 @@ pub struct Quirk {
     /// reachable there, with the Platform API as the fallback. Only for
     /// models whose LAN scene frames have been checked on hardware.
     pub scenes_over_lan_first: bool,
+    /// For a fan the Platform API does not describe: the number of speed
+    /// steps it takes over AWS IoT (`3a 05 01 <speed>`). Speed and power are
+    /// then read from its `aa 05` status frames.
+    pub iot_fan_speeds: Option<u8>,
 }
 
 impl Quirk {
@@ -208,6 +212,7 @@ impl Quirk {
             hardware_settings: false,
             zone_lights: &[],
             scenes_over_lan_first: false,
+            iot_fan_speeds: None,
         }
     }
 
@@ -336,6 +341,11 @@ impl Quirk {
 
     pub fn with_scenes_over_lan_first(mut self) -> Self {
         self.scenes_over_lan_first = true;
+        self
+    }
+
+    pub fn with_iot_fan_speeds(mut self, speeds: u8) -> Self {
+        self.iot_fan_speeds = Some(speeds);
         self
     }
 
@@ -491,6 +501,13 @@ fn load_quirks() -> HashMap<String, Quirk> {
             .with_iot_api_support(true)
             .with_rgb()
             .with_brightness(),
+        // GoveeLife 42" tower fan. The Platform API does not list it, but it
+        // answers over AWS IoT: power with `turn`, speed 1-12 with
+        // `3a 05 01 <speed>` (upstream wez/govee2mqtt#237, wez/govee2mqtt#620)
+        Quirk::device("H7105", DeviceType::Fan, "mdi:fan")
+            .with_broken_platform()
+            .with_iot_api_support(true)
+            .with_iot_fan_speeds(12),
         Quirk::space_heater("H7130")
             .with_platform_temperature_sensor_units(TemperatureUnits::Fahrenheit),
         Quirk::space_heater("H7131")

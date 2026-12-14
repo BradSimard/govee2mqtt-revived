@@ -781,6 +781,51 @@ impl State {
         anyhow::bail!("Unable to set video mode for {device}: no LAN or IoT path available");
     }
 
+    /// Set the speed of a fan that only IoT describes, which also puts it in
+    /// its speed mode. See [`crate::iot_fan`].
+    pub async fn iot_fan_set_speed(
+        self: &Arc<Self>,
+        device: &Device,
+        speed: u8,
+    ) -> anyhow::Result<()> {
+        let max_speed = device
+            .iot_fan_speeds()
+            .with_context(|| format!("{device} has no IoT fan speeds"))?;
+        anyhow::ensure!(
+            (1..=max_speed).contains(&speed),
+            "fan speed {speed} is outside 1..={max_speed} for {device}"
+        );
+        let tail = device
+            .iot_fan
+            .speed_tail
+            .unwrap_or(crate::iot_fan::DEFAULT_SPEED_TAIL);
+        let command = crate::iot_fan::set_speed_command(speed, tail);
+
+        anyhow::ensure!(
+            device.iot_api_supported(),
+            "IoT control is turned off for {device}, and it has no other way to set its speed"
+        );
+        let (iot, entry) = self
+            .iot_device(device)
+            .await
+            .with_context(|| format!("Unable to set the speed of {device}: no AWS IoT"))?;
+        log::info!("Using IoT API to set {device} fan speed -> {speed}");
+        iot.send_real(entry, command.base64()).await?;
+
+        // Shown right away, then checked against what the fan reports
+        if let Some(frame) = crate::iot_fan::IotFanFrame::parse(command.as_bytes(), max_speed) {
+            self.device_mut(&device.sku, &device.id)
+                .await
+                .iot_fan
+                .apply(frame);
+        }
+        self.notify_of_state_change(&device.id).await.ok();
+        if let Err(err) = iot.request_status_update(entry).await {
+            log::warn!("Asking {device} for its status after a speed change: {err:#}");
+        }
+        Ok(())
+    }
+
     pub async fn device_set_brightness(
         self: &Arc<Self>,
         device: &Device,

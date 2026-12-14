@@ -98,6 +98,9 @@ pub struct Fan {
     /// Resolved once at discovery time so `notify_state` reads back ordinals
     /// with exactly the mapping the command topic advertises.
     axis: Option<SpeedAxis>,
+    /// Set for a fan that only IoT describes: its speeds are `1..=n`, read
+    /// from and sent as IoT frames (see [`crate::iot_fan`]).
+    iot_speeds: Option<u8>,
 }
 
 impl Fan {
@@ -114,7 +117,7 @@ impl Fan {
     /// missing platform description or missing power switch.
     pub async fn new(device: &ServiceDevice, state: &StateHandle) -> anyhow::Result<Option<Self>> {
         let Some(info) = &device.http_device_info else {
-            return Ok(None);
+            return Self::iot_only(device, state);
         };
         // Without a power switch there is no fan to speak of: HA requires
         // `command_topic`, and we have nothing to point it at.
@@ -259,7 +262,77 @@ impl Fan {
             state: state.clone(),
             device_id: device.id.to_string(),
             axis,
+            iot_speeds: None,
         }))
+    }
+
+    /// The fan of a device the Platform API does not describe, whose quirk
+    /// gives its IoT speeds: power and a speed slider, and nothing else that
+    /// has been seen on hardware. `Ok(None)` for any other such device, or
+    /// when IoT control is turned off for it, as then nothing could control
+    /// it.
+    fn iot_only(device: &ServiceDevice, state: &StateHandle) -> anyhow::Result<Option<Self>> {
+        let Some(speeds) = device.iot_fan_speeds() else {
+            return Ok(None);
+        };
+        if !device.iot_api_supported() || speeds < 2 {
+            return Ok(None);
+        }
+        let id = topic_safe_id(device);
+
+        Ok(Some(Self {
+            fan: FanConfig {
+                base: EntityConfig {
+                    availability_topic: availability_topic(),
+                    name: None,
+                    device_class: None,
+                    origin: Origin::default(),
+                    device: Device::for_device(device),
+                    unique_id: format!("gv2mqtt-{id}-fan"),
+                    entity_category: None,
+                    icon: None,
+                },
+                command_topic: instantiate_route(FAN_COMMAND_ROUTE, &[("id", &id)])?,
+                state_topic: format!("gv2mqtt/fan/{id}/state"),
+                optimistic: false,
+                percentage_command_topic: Some(instantiate_route(
+                    FAN_SET_PERCENTAGE_ROUTE,
+                    &[("id", &id)],
+                )?),
+                percentage_state_topic: Some(format!("gv2mqtt/fan/{id}/notify-percentage")),
+                speed_range_min: Some(SPEED_RANGE_MIN),
+                speed_range_max: Some(speeds),
+                payload_reset_percentage: Some(RESET_PAYLOAD),
+                preset_mode_command_topic: None,
+                preset_mode_state_topic: None,
+                preset_modes: vec![],
+                payload_reset_preset_mode: None,
+                oscillation_command_topic: None,
+                oscillation_state_topic: None,
+                payload_oscillation_on: None,
+                payload_oscillation_off: None,
+            },
+            state: state.clone(),
+            device_id: device.id.to_string(),
+            axis: None,
+            iot_speeds: Some(speeds),
+        }))
+    }
+
+    /// For a fan that only IoT describes. The speed is only shown in the
+    /// speed mode: in its other modes the fan changes speed by itself.
+    fn iot_state_publishes(is_on: Option<bool>, speed: Option<u8>) -> Vec<FanPublish> {
+        let Some(is_on) = is_on else {
+            return vec![];
+        };
+        let speed = speed.filter(|_| is_on);
+        vec![
+            FanPublish::Power(if is_on { "ON" } else { "OFF" }),
+            FanPublish::Percentage(match speed {
+                Some(speed) => speed.to_string(),
+                None => RESET_PAYLOAD.to_string(),
+            }),
+        ]
     }
 
     /// Which topics to publish, **in the order they must reach the broker**.
@@ -378,11 +451,14 @@ impl EntityInstance for Fan {
         };
 
         let is_on = device.device_state().map(|state| state.on);
-        let parsed = ParsedWorkMode::with_device(&device).ok();
-
-        for publish in
+        let publishes = if self.iot_speeds.is_some() {
+            Self::iot_state_publishes(is_on, device.iot_fan.current_speed())
+        } else {
+            let parsed = ParsedWorkMode::with_device(&device).ok();
             self.state_publishes(is_on, Self::reported_work_mode(&device), parsed.as_ref())
-        {
+        };
+
+        for publish in publishes {
             // An axis with no advertised state topic is skipped rather than
             // published to a topic Home Assistant never subscribed to.
             let Some((topic, payload)) = self.topic_and_payload(&publish) else {
@@ -461,6 +537,22 @@ pub fn fan_speed_action(axis: Option<&SpeedAxis>, ordinal: i64) -> anyhow::Resul
         work_mode,
         mode_value,
     })
+}
+
+/// What a speed ordinal means for a fan that only IoT describes: `None` to
+/// switch it off (HA's 0), or the speed to set.
+fn iot_fan_speed_action(device: &ServiceDevice, ordinal: i64) -> anyhow::Result<Option<u8>> {
+    if ordinal == 0 {
+        return Ok(None);
+    }
+    let max = device
+        .iot_fan_speeds()
+        .ok_or_else(|| anyhow!("{device} has no IoT fan speeds"))?;
+    u8::try_from(ordinal)
+        .ok()
+        .filter(|speed| (1..=max).contains(speed))
+        .map(Some)
+        .ok_or_else(|| anyhow!("fan speed ordinal {ordinal} is outside 1..={max}"))
 }
 
 fn fan_power_preserves_nightlight(device: &ServiceDevice) -> bool {
@@ -559,6 +651,13 @@ pub async fn mqtt_fan_set_percentage(
 ) -> anyhow::Result<()> {
     log::info!("mqtt_fan_set_percentage: {id}: {ordinal}");
     let device = state.resolve_device_for_control(&id).await?;
+
+    if device.http_device_info.is_none() && device.iot_fan_speeds().is_some() {
+        return match iot_fan_speed_action(&device, ordinal)? {
+            None => fan_power(&state, &device, false).await,
+            Some(speed) => state.iot_fan_set_speed(&device, speed).await,
+        };
+    }
 
     // `with_device` fails when there is no workMode capability at all, but an
     // on/off-only fan can still legitimately receive ordinal 0.
@@ -1582,5 +1681,71 @@ mod test {
         };
         assert_eq!(fan_percentage_command(&axis, 1).unwrap(), (1, 300));
         assert_eq!(fan_percentage_command(&axis, 2).unwrap(), (1, 301));
+    }
+
+    /// The H7105 tower fan is not in the Platform API at all
+    /// (upstream wez/govee2mqtt#237): it gets power and 12 speeds over IoT,
+    /// and none of the controls that have not been seen on hardware.
+    #[tokio::test]
+    async fn h7105_gets_an_iot_fan_with_twelve_speeds() {
+        let device = ServiceDevice::new("H7105", DEVICE_ID);
+        let json = config_for(&device).await;
+
+        assert_eq!(json["command_topic"], "gv2mqtt/fan/AABBCCDDEEFF1122/command");
+        assert_eq!(
+            json["percentage_command_topic"],
+            "gv2mqtt/fan/AABBCCDDEEFF1122/set-percentage"
+        );
+        assert_eq!(json["speed_range_min"], 1);
+        assert_eq!(json["speed_range_max"], 12);
+        assert_eq!(json["optimistic"], false);
+        assert_eq!(json["unique_id"], "gv2mqtt-AABBCCDDEEFF1122-fan");
+        for absent in [
+            "preset_mode_command_topic",
+            "preset_modes",
+            "oscillation_command_topic",
+        ] {
+            assert!(json.get(absent).is_none(), "{absent} must be absent: {json}");
+        }
+    }
+
+    /// Any other device without Platform metadata still gets no fan
+    #[tokio::test]
+    async fn an_unknown_device_without_platform_metadata_gets_no_fan() {
+        let device = ServiceDevice::new("H7199", DEVICE_ID);
+        assert!(Fan::new(&device, &empty_state()).await.unwrap().is_none());
+    }
+
+    #[test]
+    fn iot_fan_publishes_speed_only_while_on() {
+        assert_eq!(Fan::iot_state_publishes(None, Some(6)), vec![]);
+        assert_eq!(
+            Fan::iot_state_publishes(Some(true), Some(6)),
+            vec![
+                FanPublish::Power("ON"),
+                FanPublish::Percentage("6".to_string())
+            ]
+        );
+        // Off, or in a mode that sets its own speed
+        for (on, speed) in [(false, Some(6)), (true, None)] {
+            assert_eq!(
+                Fan::iot_state_publishes(Some(on), speed),
+                vec![
+                    FanPublish::Power(if on { "ON" } else { "OFF" }),
+                    FanPublish::Percentage(RESET_PAYLOAD.to_string())
+                ]
+            );
+        }
+    }
+
+    #[test]
+    fn iot_fan_speed_ordinals() {
+        let device = ServiceDevice::new("H7105", DEVICE_ID);
+        assert_eq!(iot_fan_speed_action(&device, 0).unwrap(), None);
+        assert_eq!(iot_fan_speed_action(&device, 1).unwrap(), Some(1));
+        assert_eq!(iot_fan_speed_action(&device, 12).unwrap(), Some(12));
+        for bad in [-1, 13, 300] {
+            assert!(iot_fan_speed_action(&device, bad).is_err(), "{bad}");
+        }
     }
 }

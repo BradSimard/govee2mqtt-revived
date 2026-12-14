@@ -5,6 +5,7 @@ use crate::ble::{
     SegmentColor, ZoneToggle,
 };
 use crate::commands::serve::POLL_INTERVAL;
+use crate::iot_fan::IotFanState;
 use crate::lan_api::{DeviceColor, DeviceStatus as LanDeviceStatus, LanDevice};
 use crate::platform_api::{
     DeviceCapability, DeviceCapabilityState, DeviceType, HttpDeviceInfo, HttpDeviceState,
@@ -271,6 +272,8 @@ pub struct Device {
     pub target_humidity_percent: Option<u8>,
     pub humidifier_work_mode: Option<u8>,
     pub humidifier_param_by_mode: HashMap<u8, u8>,
+    /// Mode and speed of a fan that only IoT describes (`iot_fan_speeds`)
+    pub iot_fan: IotFanState,
     pub kettle_base_status: Option<NotifyKettleBaseStatus>,
     /// When the kettle was last seen going from off its base to on it.
     /// Only known once that transition has been observed while running.
@@ -976,6 +979,12 @@ impl Device {
             .is_some()
     }
 
+    /// How many speeds the fan takes over IoT, for a fan the Platform API
+    /// does not describe. See [`crate::iot_fan`].
+    pub fn iot_fan_speeds(&self) -> Option<u8> {
+        resolve_quirk(&self.sku).and_then(|quirk| quirk.iot_fan_speeds)
+    }
+
     pub fn set_humidifier_work_mode_and_param(&mut self, mode: u8, param: u8) {
         self.humidifier_work_mode.replace(mode);
         self.humidifier_param_by_mode.insert(mode, param);
@@ -1580,6 +1589,8 @@ impl Device {
         let device_type = self.device_type();
         match (device_type, self.sku.as_str()) {
             (_, "H7160") => false,
+            // Its status only comes over IoT; the Platform API doesn't list it
+            _ if self.iot_fan_speeds().is_some() => false,
             (DeviceType::Humidifier, _) => true,
             (DeviceType::Light, _) => false,
             (DeviceType::Kettle, _) => true,
@@ -1594,6 +1605,9 @@ impl Device {
     pub fn pollable_via_iot(&self) -> bool {
         if !self.iot_api_supported() {
             return false;
+        }
+        if self.iot_fan_speeds().is_some() {
+            return true;
         }
         let device_type = self.device_type();
         matches!(
