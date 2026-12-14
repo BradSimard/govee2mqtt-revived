@@ -16,6 +16,7 @@ mod music;
 #[macro_use]
 mod platform_api;
 mod rest_api;
+mod scene_speed;
 mod sensitive;
 mod service;
 mod temperature;

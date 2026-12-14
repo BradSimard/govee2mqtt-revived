@@ -3,12 +3,14 @@ use crate::ble::{
 };
 use crate::hass_mqtt::light::{colour_without_effect, NO_EFFECT};
 use crate::lan_api::{
-    Client as LanClient, DeviceColor, DeviceStatus as LanDeviceStatus, LanDevice,
+    scene_effect_packets, Client as LanClient, DeviceColor, DeviceStatus as LanDeviceStatus,
+    LanDevice,
 };
 use crate::platform_api::{
     rate_limit_of, DeviceCapability, DeviceParameters, DeviceType, GoveeApiClient,
     MusicModeSettings,
 };
+use crate::scene_speed::SceneSpeed;
 use crate::service::account_login::AccountLogin;
 use crate::service::coordinator::Coordinator;
 use crate::service::device::{Device, GroupLight};
@@ -1982,25 +1984,28 @@ impl State {
         // check stabilizes. A still-empty result is left uncached so a device whose
         // metadata hasn't loaded yet isn't pinned to "no scenes".
         if !catalog.categories.is_empty() {
-            let names_by_code = self.scene_names_by_code(&device, &catalog.categories).await;
+            let (names_by_code, with_speed) =
+                self.index_scene_library(&device, &catalog.categories).await;
             let mut canonical = self.device_mut(&device.sku, &device.id).await;
             canonical.set_scene_catalog(catalog.clone());
             canonical.set_scene_names_by_code(names_by_code);
+            canonical.set_effects_with_speed(with_speed);
         }
 
         Ok(catalog.categories)
     }
 
     /// Which scene of the catalog each scene code stands for, for reading the
-    /// scene a light reports. Both lists come from the response cache, as
-    /// fetching the catalog has just asked for them.
-    async fn scene_names_by_code(
+    /// scene a light reports, and which scenes have a speed to set. Both lists
+    /// come from the response cache, as fetching the catalog has just asked
+    /// for them.
+    async fn index_scene_library(
         &self,
         device: &Device,
         categories: &[SceneCatalogCategory],
-    ) -> HashMap<u16, String> {
+    ) -> (HashMap<u16, String>, HashSet<String>) {
         let Ok(library) = GoveeUndocumentedApi::get_scenes_for_device(&device.sku).await else {
-            return HashMap::new();
+            return Default::default();
         };
         let platform_scenes = match (
             self.get_platform_client().await,
@@ -2009,7 +2014,26 @@ impl State {
             (Some(client), Some(info)) => client.get_scene_caps(info).await.unwrap_or_default(),
             _ => vec![],
         };
-        index_scene_names_by_code(&library, &platform_scenes, categories)
+        // Matched to the library as `library_effect` will when sending
+        let for_sending: &[DeviceCapability] = if device.avoid_platform_api() {
+            &[]
+        } else {
+            &platform_scenes
+        };
+        let with_speed = categories
+            .iter()
+            .flat_map(|category| &category.scenes)
+            .filter(|scene| {
+                lan_scene_effect(&library, for_sending, &scene.name).is_some_and(|effect| {
+                    SceneSpeed::of(&effect.scence_param, &effect.speed_info).is_some()
+                })
+            })
+            .map(|scene| scene.name.clone())
+            .collect();
+        (
+            index_scene_names_by_code(&library, &platform_scenes, categories),
+            with_speed,
+        )
     }
 
     /// A light has announced a change of mode without saying what to: ask it
@@ -2141,6 +2165,18 @@ impl State {
         lan_dev: &LanDevice,
         name: &str,
     ) -> anyhow::Result<()> {
+        let effect = self.library_effect(device, name).await?;
+        log::info!("Using LAN API to set {device} to scene {name}");
+        lan_dev.set_scene_effect(name, &effect).await
+    }
+
+    /// The effect of the scene library that the offered scene `name` stands
+    /// for (see `lan_scene_effect`)
+    async fn library_effect(
+        &self,
+        device: &Device,
+        name: &str,
+    ) -> anyhow::Result<LightEffectEntry> {
         let library = GoveeUndocumentedApi::get_scenes_for_device(&device.sku).await?;
         // A device that avoids the Platform API is offered the library's names
         let platform_scenes = match (
@@ -2155,10 +2191,66 @@ impl State {
             }
             _ => vec![],
         };
-        let effect = lan_scene_effect(&library, &platform_scenes, name)
-            .with_context(|| format!("scene {name} has no LAN form for {device}"))?;
-        log::info!("Using LAN API to set {device} to scene {name}");
-        lan_dev.set_scene_effect(name, effect).await
+        lan_scene_effect(&library, &platform_scenes, name)
+            .cloned()
+            .with_context(|| format!("scene {name} has no LAN form for {device}"))
+    }
+
+    /// Sends the active effect again at another speed. The Platform API has no
+    /// speed, so the effect goes over LAN, or else AWS IoT, as the scene
+    /// library has it with its speed bytes changed. The animation starts over.
+    ///
+    /// The caller holds the device's permit.
+    pub async fn device_set_effect_speed(
+        self: &Arc<Self>,
+        device_id: &str,
+        percent: u8,
+    ) -> anyhow::Result<()> {
+        // Read under the permit: a command that held it may have changed the
+        // effect
+        let device = self
+            .device_by_id(device_id)
+            .await
+            .with_context(|| format!("device {device_id} not found"))?;
+        let off = device
+            .device_state()
+            .is_some_and(|state| !state.light_on.unwrap_or(state.on));
+        let name = device
+            .active_scene_name()
+            .filter(|_| !off && device.effect_speed().is_some())
+            .with_context(|| format!("{device} is not playing an effect with a speed"))?
+            .to_string();
+
+        let mut effect = self.library_effect(&device, &name).await?;
+        let speed = SceneSpeed::of(&effect.scence_param, &effect.speed_info)
+            .with_context(|| format!("effect {name} has no speed to set on {device}"))?;
+        effect.scence_param = speed.at(percent);
+
+        if let Some(lan_dev) = &device.lan_device {
+            log::info!("Using LAN API to set {device} effect {name} to speed {percent}%");
+            lan_dev.set_scene_effect(&name, &effect).await?;
+        } else {
+            let (iot, entry) = self
+                .iot_device(&device)
+                .await
+                .filter(|_| device.iot_api_supported())
+                .with_context(|| {
+                    format!("the speed of {device} needs the LAN API or AWS IoT to reach it")
+                })?;
+            log::info!("Using IoT API to set {device} effect {name} to speed {percent}%");
+            iot.send_real(entry, scene_effect_packets(&device.sku, &effect)?)
+                .await?;
+        }
+
+        {
+            let mut canonical = self.device_mut(&device.sku, &device.id).await;
+            canonical.set_active_scene(Some(&name));
+            canonical.set_effect_speed(percent);
+        }
+        if let Err(err) = self.notify_of_state_change(&device.id).await {
+            log::warn!("Unable to report the effect speed of {device}: {err:#}");
+        }
+        Ok(())
     }
 
     /// Fetches the scene catalog from the Govee API (no caching).

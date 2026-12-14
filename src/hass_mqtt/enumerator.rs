@@ -8,8 +8,8 @@ use crate::hass_mqtt::humidifier::Humidifier;
 use crate::hass_mqtt::instance::EntityList;
 use crate::hass_mqtt::light::DeviceLight;
 use crate::hass_mqtt::number::{
-    has_adjustable_range, BrightnessPrefNumber, MotionTimeoutNumber, MusicSensitivityNumber,
-    WorkModeNumber,
+    has_adjustable_range, BrightnessPrefNumber, EffectSpeedNumber, MotionTimeoutNumber,
+    MusicSensitivityNumber, WorkModeNumber,
 };
 use crate::hass_mqtt::scene::SceneConfig;
 use crate::hass_mqtt::select::{
@@ -269,6 +269,19 @@ pub async fn enumerate_entities_for_device(
     // switches when LAN or IoT control is enabled (omitting any already
     // advertised by the Platform API).
     let iot_control_available = iot_reachable && d.iot_api_supported();
+
+    // An effect's speed is set by sending the effect again, which takes the
+    // LAN API or AWS IoT. Which effects have one was learnt as the light above
+    // read its effect list, so ask the current device, not the one passed in.
+    if d.device_type() == DeviceType::Light
+        && (d.lan_device.is_some() || iot_control_available)
+        && state
+            .device_by_id(&d.id)
+            .await
+            .is_some_and(|current| current.has_effect_speed())
+    {
+        entities.add(EffectSpeedNumber::new(d, state)?);
+    }
     if d.supports_zone_toggles() && (d.lan_device.is_some() || iot_control_available) {
         for switch in CapabilitySwitch::unadvertised_zone_and_gradient_toggles(d, state).await? {
             entities.add(switch);

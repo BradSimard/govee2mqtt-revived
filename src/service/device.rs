@@ -16,7 +16,7 @@ use crate::service::state::SceneCatalogCache;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
@@ -331,6 +331,10 @@ pub struct Device {
     scene_names_by_code: HashMap<u16, String>,
     /// Whether `active_scene` was named by the light, not set by the bridge
     scene_from_report: bool,
+    /// The speed picked for the active effect, if one has been
+    effect_speed: Option<u8>,
+    /// The offered effects whose speed can be set
+    effects_with_speed: HashSet<String>,
     /// What the light last said it is showing, kept for a catalog that loads
     /// later. A scene command from the bridge discards it.
     reported_light_mode: Option<LightModeReport>,
@@ -1505,6 +1509,7 @@ impl Device {
     /// and by `clear_scene_if_light_powered_off` when the device reports the light off.
     pub fn set_active_scene(&mut self, scene: Option<&str>) {
         self.active_scene = scene.map(|s| s.to_string());
+        self.effect_speed = None;
         self.scene_from_report = false;
         self.reported_light_mode = None;
         self.scene_commanded = Some(Instant::now());
@@ -1557,6 +1562,9 @@ impl Device {
         match report {
             LightModeReport::Scene(code) => match self.scene_names_by_code.get(&code).cloned() {
                 Some(name) => {
+                    if self.active_scene.as_ref() != Some(&name) {
+                        self.effect_speed = None;
+                    }
                     self.active_scene = Some(name);
                     self.scene_from_report = true;
                 }
@@ -1604,6 +1612,29 @@ impl Device {
         }
     }
 
+    pub fn set_effects_with_speed(&mut self, effects: HashSet<String>) {
+        self.effects_with_speed = effects;
+    }
+
+    /// Whether any offered effect has a speed to set
+    pub fn has_effect_speed(&self) -> bool {
+        !self.effects_with_speed.is_empty()
+    }
+
+    /// The speed of the active effect; `None` when no effect with a speed is
+    /// playing
+    pub fn effect_speed(&self) -> Option<u8> {
+        let active = self.active_scene.as_ref()?;
+        self.effects_with_speed.contains(active).then(|| {
+            self.effect_speed
+                .unwrap_or(crate::scene_speed::NORMAL_SPEED)
+        })
+    }
+
+    pub fn set_effect_speed(&mut self, percent: u8) {
+        self.effect_speed = Some(percent.min(100));
+    }
+
     /// The music style an effect name (`Music: <style>`) switches on over LAN,
     /// if this device can do that and is reachable there
     pub fn lan_music_style(&self, effect: &str) -> Option<&'static crate::music::MusicStyle> {
@@ -1627,6 +1658,7 @@ impl Device {
 
     fn forget_reported_scene(&mut self) {
         self.active_scene = None;
+        self.effect_speed = None;
         self.scene_from_report = false;
     }
 
@@ -1672,6 +1704,7 @@ impl Device {
         let is_light_off = source_state.map(|s| s.light_on.unwrap_or(s.on)) == Some(false);
         if is_light_off {
             self.active_scene.take();
+            self.effect_speed = None;
             self.pending_scene_restore = None;
             self.scene_from_report = false;
             // A light goes on reporting its last scene while it is off
@@ -2578,6 +2611,25 @@ mod test {
         device.set_pending_scene_restore("Aurora", 1);
         device.take_pending_scene_restore();
         assert_eq!(device.device_state().unwrap().scene, None);
+    }
+
+    #[test]
+    fn effect_speed_belongs_to_the_effect_playing() {
+        let mut device = Device::new("H6062", "AA:BB:CC:DD:EE:FF:11:22");
+        device.set_effects_with_speed(["Aurora".to_string()].into_iter().collect());
+        assert_eq!(device.effect_speed(), None, "nothing playing");
+
+        device.set_active_scene(Some("Sunset"));
+        assert_eq!(device.effect_speed(), None, "no speed on this effect");
+
+        device.set_active_scene(Some("Aurora"));
+        assert_eq!(device.effect_speed(), Some(50), "as Govee made it");
+        device.set_effect_speed(80);
+        assert_eq!(device.effect_speed(), Some(80));
+
+        // Selecting an effect sends it as Govee made it
+        device.set_active_scene(Some("Aurora"));
+        assert_eq!(device.effect_speed(), Some(50));
     }
 
     #[test]

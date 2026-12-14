@@ -1,7 +1,7 @@
 use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
 use crate::hass_mqtt::command_routes::{
-    instantiate_route, MUSIC_SENSITIVITY_COMMAND_ROUTE, NUMBER_COMMAND_ROUTE,
-    SET_BRIGHTNESS_PREF_ROUTE, SET_MOTION_TIMEOUT_ROUTE,
+    instantiate_route, EFFECT_SPEED_COMMAND_ROUTE, MUSIC_SENSITIVITY_COMMAND_ROUTE,
+    NUMBER_COMMAND_ROUTE, SET_BRIGHTNESS_PREF_ROUTE, SET_MOTION_TIMEOUT_ROUTE,
 };
 use crate::hass_mqtt::instance::{publish_entity_config, EntityInstance};
 use crate::service::device::Device as ServiceDevice;
@@ -18,6 +18,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 const MUSIC_SENSITIVITY_RESET_PAYLOAD: &str = "None";
+/// What Home Assistant reads on a number's state topic as "unknown"
+const UNKNOWN_NUMBER_PAYLOAD: &str = "None";
 
 #[derive(Serialize, Clone, Debug)]
 pub struct NumberConfig {
@@ -332,15 +334,93 @@ impl EntityInstance for MusicSensitivityNumber {
 }
 
 fn parse_music_sensitivity(value: &str) -> anyhow::Result<u8> {
+    parse_percent("music sensitivity", value)
+}
+
+fn parse_percent(what: &str, value: &str) -> anyhow::Result<u8> {
     let parsed = value
         .trim()
         .parse::<f64>()
-        .map_err(|_| anyhow::anyhow!("music sensitivity must be a number, got {value:?}"))?;
+        .map_err(|_| anyhow::anyhow!("{what} must be a number, got {value:?}"))?;
     anyhow::ensure!(
         parsed.is_finite(),
-        "music sensitivity must be a finite number, got {value:?}"
+        "{what} must be a finite number, got {value:?}"
     );
     Ok(parsed.round().clamp(0.0, 100.0) as u8)
+}
+
+/// How fast the active effect runs: 50% as Govee made it. Unknown unless an
+/// effect with a speed is playing.
+pub struct EffectSpeedNumber {
+    number: NumberConfig,
+    device_id: String,
+    state: StateHandle,
+}
+
+impl EffectSpeedNumber {
+    pub fn new(device: &ServiceDevice, state: &StateHandle) -> anyhow::Result<Self> {
+        let id = topic_safe_id(device);
+        Ok(Self {
+            number: NumberConfig {
+                base: EntityConfig {
+                    availability_topic: availability_topic(),
+                    name: Some("Effect Speed".to_string()),
+                    device_class: None,
+                    origin: Origin::default(),
+                    device: Device::for_device(device),
+                    unique_id: format!("gv2mqtt-{id}-effect-speed"),
+                    entity_category: None,
+                    icon: Some("mdi:speedometer".to_string()),
+                },
+                command_topic: instantiate_route(EFFECT_SPEED_COMMAND_ROUTE, &[("id", &id)])?,
+                state_topic: Some(format!("gv2mqtt/{id}/notify-effect-speed")),
+                payload_reset: Some(UNKNOWN_NUMBER_PAYLOAD),
+                min: Some(0.),
+                max: Some(100.),
+                step: 1f32,
+                unit_of_measurement: Some("%"),
+            },
+            device_id: device.id.to_string(),
+            state: state.clone(),
+        })
+    }
+}
+
+#[async_trait]
+impl EntityInstance for EffectSpeedNumber {
+    async fn publish_config(&self, state: &StateHandle, client: &HassClient) -> anyhow::Result<()> {
+        self.number.publish(state, client).await
+    }
+
+    #[cfg(test)]
+    fn unique_id(&self) -> &str {
+        &self.number.base.unique_id
+    }
+
+    async fn notify_state(&self, client: &HassClient) -> anyhow::Result<()> {
+        let speed = self
+            .state
+            .device_by_id(&self.device_id)
+            .await
+            .and_then(|device| device.effect_speed());
+        let value = match speed {
+            Some(percent) => percent.to_string(),
+            None => UNKNOWN_NUMBER_PAYLOAD.to_string(),
+        };
+        self.number.notify_state(client, &value).await
+    }
+}
+
+pub async fn mqtt_effect_speed_command(
+    Payload(value): Payload<String>,
+    Params(IdParameter { id }): Params<IdParameter>,
+    State(state): State<StateHandle>,
+) -> anyhow::Result<()> {
+    let percent = parse_percent("effect speed", &value)?;
+    log::info!("Effect speed for {id}: {percent}%");
+    // No follow-up poll: Govee has no speed to read back
+    let device = state.resolve_device_for_control_without_poll(&id).await?;
+    state.device_set_effect_speed(&device.id, percent).await
 }
 
 fn brightness_pref_state_topic(device: &ServiceDevice) -> String {

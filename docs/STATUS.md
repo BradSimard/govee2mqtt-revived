@@ -109,7 +109,7 @@ has not been proven.
 | Feature | Issues |
 |---|---|
 | Video, game and DreamView modes | [#334](https://github.com/wez/govee2mqtt/issues/334), [#529](https://github.com/wez/govee2mqtt/issues/529), [#611](https://github.com/wez/govee2mqtt/issues/611). The H605C, H6054 and H6098 have a Video Mode switch |
-| Effect speed and autoplay | [#190](https://github.com/wez/govee2mqtt/issues/190), [#331](https://github.com/wez/govee2mqtt/issues/331) |
+| Effect autoplay. Effect speed [is supported](FAQ.md#how-do-i-change-the-speed-of-an-effect) | [#190](https://github.com/wez/govee2mqtt/issues/190), [#331](https://github.com/wez/govee2mqtt/issues/331) |
 | A climate entity for heaters | [#166](https://github.com/wez/govee2mqtt/issues/166) |
 | More than one Govee account | [#522](https://github.com/wez/govee2mqtt/issues/522) |
 
@@ -124,8 +124,6 @@ has not been proven.
 
 ## Pull requests held back
 
-* [#724](https://github.com/wez/govee2mqtt/pull/724), scene speed: its author says it is AI generated, and it
-  indexes into device data without bounds checks.
 * [#698](https://github.com/wez/govee2mqtt/pull/698), H1310 fan: its Home Assistant checks are not ticked, and
   it overlaps the fan and light handling here.
 * [#736](https://github.com/wez/govee2mqtt/pull/736), saved device identity: replaced by a smaller outage

@@ -93,6 +93,22 @@ If it doesn't, [file an issue](https://github.com/fleshinachair/govee2mqtt-reviv
 your device SKU and we can investigate whether a quirks entry is needed.
 See [Supported Devices](SKUS.md) for more details.
 
+## How do I change the speed of an effect?
+
+Lights have an **Effect Speed** control, from 0% to 100%. 50% is the effect as
+Govee made it.
+
+* Pick an effect first. The control shows as unknown when the light is off, is
+  showing a colour, or is playing an effect that has no speed. Many effects
+  have none, and music modes do not.
+* Changing the speed starts the effect again.
+* Picking an effect puts the speed back to 50%.
+* 0% and 100% go further than the Govee app does.
+
+The control needs the LAN API, or else an AWS IoT connection (a Govee account
+login). Govee's official API cannot set a speed, so the bridge sends the effect
+itself. A light has no control if none of its effects has a speed.
+
 ## How do the Scene Next / Previous buttons work?
 
 This fork adds **"Scene Next"** and **"Scene Previous"** buttons to

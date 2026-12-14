@@ -659,21 +659,24 @@ impl LanDevice {
         scene_name: &str,
         effect: &LightEffectEntry,
     ) -> anyhow::Result<()> {
-        let encoded = Base64HexBytes::encode_for_sku(
-            "Generic:Light",
-            &SetSceneCode::new(
-                effect.scene_code,
-                effect.scence_param.clone(),
-                self.sku.clone(),
-            ),
-        )?
-        .base64();
+        let encoded = scene_effect_packets(&self.sku, effect)?;
         log::info!(
             "sending scene packet {encoded:x?} for {scene_name}, code {}",
             effect.scene_code
         );
         self.send_real(encoded).await
     }
+}
+
+/// The `ptReal` commands that start one effect of the scene library, for a
+/// light of model `sku`
+pub fn scene_effect_packets(sku: &str, effect: &LightEffectEntry) -> anyhow::Result<Vec<String>> {
+    let command = SetSceneCode::new(
+        effect.scene_code,
+        effect.scence_param.clone(),
+        sku.to_string(),
+    );
+    Ok(Base64HexBytes::encode_for_sku("Generic:Light", &command)?.base64())
 }
 
 pub fn boolean_int<'de, D: serde::de::Deserializer<'de>>(
