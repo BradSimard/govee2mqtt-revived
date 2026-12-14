@@ -131,7 +131,9 @@ because the zone lights switch the same zones.
 
 A colour or brightness change ends a running scene. Switching a light on or
 off does not. The colour temperature of the desk light is shown only after the
-bridge has set it, because the lamp does not report it. A change made in the
+bridge has set it or the lamp has reported a desk colour: the lamp reports no
+kelvin, but the colour it computes from it, which the bridge maps back
+through a table measured on an H2800 (2700-6500 K in 100 K steps). A change made in the
 Govee app can take a while to show in Home Assistant.
 
 A desk light change during a scene or a music style starts it again over LAN

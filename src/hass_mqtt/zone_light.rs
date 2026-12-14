@@ -136,6 +136,7 @@ pub fn plan_zone_light_command(
                 ZoneLightKind::White {
                     min_kelvin,
                     max_kelvin,
+                    ..
                 } => {
                     plan.kelvin = command.color_temp.map(|k| k.clamp(min_kelvin, max_kelvin));
                 }
@@ -220,6 +221,7 @@ impl ZoneLight {
             ZoneLightKind::White {
                 min_kelvin,
                 max_kelvin,
+                ..
             } => ("color_temp", Some(min_kelvin), Some(max_kelvin)),
         };
         Ok(Self {
@@ -382,6 +384,7 @@ mod tests {
             kind: ZoneLightKind::White {
                 min_kelvin: 3000,
                 max_kelvin: 5000,
+                reported_colours: &[],
             },
             toggle: ZoneToggle::Ambient,
         },
