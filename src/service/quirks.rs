@@ -507,6 +507,11 @@ fn load_quirks() -> HashMap<String, Quirk> {
         // Envisual TV Backlight T2: no LAN API. Without a quirk the IoT API is
         // never used and on/off goes via the much slower Platform API.
         Quirk::light("H605C", TV_BACK),
+        // Flow Pro TV light bars: no LAN API. The Platform API answers a colour
+        // or colour temperature command with "success" and does not apply it,
+        // so they go over the IoT API, as the app's do.
+        // <https://github.com/wez/govee2mqtt/issues/403>
+        Quirk::light("H6054", BULB),
         // No LAN API. Without a quirk the IoT API is never used, and commands
         // go over the slow, rate limited Platform API.
         // <https://github.com/wez/govee2mqtt/issues/621>
@@ -1091,6 +1096,15 @@ mod test {
         assert!(!quirk.ble_only);
         assert!(!quirk.iot_api_supported);
         assert!(quirk.show_as_preset_buttons.is_none());
+    }
+
+    #[test]
+    fn h6054_is_controlled_over_iot() {
+        // wez/govee2mqtt#403: the Platform API accepts its colour and drops it
+        let quirk = resolve_quirk("H6054").expect("H6054 quirk");
+        assert!(quirk.iot_api_supported);
+        assert!(quirk.supports_rgb);
+        assert!(!quirk.lan_api_capable);
     }
 
     #[test]
