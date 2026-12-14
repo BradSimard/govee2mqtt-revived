@@ -1607,14 +1607,16 @@ impl GoveeApiClient {
     }
 }
 
-/// The scene names to offer, in the order of `caps`. A name whose `paramId`
-/// an earlier name already stands for is left out: the scene library names a
+/// The scene names to offer, in the order of `caps`. The scene library names a
 /// scene with variants ("Aurora") by its first variant, which the Platform API
-/// offers under its own name ("Aurora-A"). The capabilities keep it, so a
-/// command that uses it still works.
+/// offers under its own name ("Aurora-A"): such a name is left out. The
+/// capabilities keep it, so a command that uses it still works.
+///
+/// A shared `paramId` alone does not make two names the same scene: every
+/// Effect of a DreamView group has `paramId` 0.
 fn offered_scene_names(caps: &[DeviceCapability]) -> anyhow::Result<Vec<String>> {
-    let mut names = vec![];
-    let mut param_ids = std::collections::HashSet::new();
+    let mut names: Vec<String> = vec![];
+    let mut variants: HashMap<u64, Vec<String>> = HashMap::new();
     for cap in caps {
         let Some(DeviceParameters::Enum { options }) = &cap.parameters else {
             anyhow::bail!("list_scene_names: unexpected type {cap:#?}");
@@ -1625,9 +1627,16 @@ fn offered_scene_names(caps: &[DeviceCapability]) -> anyhow::Result<Vec<String>>
                 continue;
             }
             if let Some(param_id) = opt.value.get("paramId").and_then(JsonValue::as_u64) {
-                if !param_ids.insert(param_id) {
+                let earlier = variants.entry(param_id).or_default();
+                let is_variant = |known: &String| {
+                    known
+                        .strip_prefix(opt.name.as_str())
+                        .is_some_and(|suffix| suffix.starts_with('-'))
+                };
+                if earlier.iter().any(is_variant) {
                     continue;
                 }
+                earlier.push(opt.name.to_string());
             }
             names.push(opt.name.to_string());
         }
@@ -1675,6 +1684,25 @@ pub(crate) mod test {
         assert_eq!(
             offered_scene_names(&caps).unwrap(),
             ["Aurora-A", "Aurora-B", "Mine", "Neon City"]
+        );
+    }
+
+    /// Every Effect of a DreamView group has `paramId` 0, and all are offered
+    #[test]
+    fn effects_that_share_a_param_id_are_all_offered() {
+        let caps: [DeviceCapability; 1] = [serde_json::from_value(serde_json::json!({
+            "type": "devices.capabilities.dynamic_scene",
+            "instance": "lightScene",
+            "parameters": {"dataType": "ENUM", "options": [
+                {"name": "Bonfire", "value": {"id": 5, "paramId": 0}},
+                {"name": "Sunset", "value": {"id": 6, "paramId": 0}},
+                {"name": "Sea-Wave", "value": {"id": 7, "paramId": 0}},
+            ]},
+        }))
+        .unwrap()];
+        assert_eq!(
+            offered_scene_names(&caps).unwrap(),
+            ["Bonfire", "Sunset", "Sea-Wave"]
         );
     }
 
