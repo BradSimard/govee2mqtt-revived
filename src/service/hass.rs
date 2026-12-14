@@ -15,13 +15,14 @@ use crate::hass_mqtt::enumerator::{
 };
 use crate::hass_mqtt::humidifier::{mqtt_device_set_work_mode, mqtt_humidifier_set_target};
 use crate::hass_mqtt::instance::EntityList;
+use crate::hass_mqtt::light::NO_EFFECT;
 use crate::hass_mqtt::number::mqtt_number_command;
 use crate::hass_mqtt::select::{mqtt_set_hdmi_source, mqtt_set_mode_scene};
 use crate::lan_api::DeviceColor;
 use crate::opt_env_var;
 use crate::platform_api::{from_json, DeviceType};
 use crate::service::coordinator::Coordinator;
-use crate::service::device::{Device as ServiceDevice, EnergyCounterState};
+use crate::service::device::{Device as ServiceDevice, DeviceState, EnergyCounterState};
 use crate::service::platform_mqtt::{classify_ca, system_ca_location, CaLocation};
 use crate::service::quirks::Quirk;
 use crate::service::state::StateHandle;
@@ -1192,6 +1193,42 @@ impl HassLightCommand {
     }
 }
 
+/// What to run for the effect "None": the same command without an effect and,
+/// unless it names a colour itself, with one that ends the effect. That is the
+/// colour temperature or colour the light last reported, or warm white where
+/// it reports neither.
+fn leaving_effect(
+    command: &HassLightCommand,
+    state: Option<&DeviceState>,
+    kelvin_range: Option<(u32, u32)>,
+    rgb: bool,
+) -> HassLightCommand {
+    let mut command = command.clone();
+    command.effect = None;
+    if command.color.is_some() || command.color_temp.is_some() {
+        return command;
+    }
+
+    let kelvin = state.map(|s| s.kelvin).filter(|kelvin| *kelvin > 0);
+    let color = state
+        .map(|s| s.color)
+        .filter(|color| *color != DeviceColor::default());
+    match (kelvin, color, kelvin_range) {
+        (Some(kelvin), _, Some((min, max))) => command.color_temp = Some(kelvin.clamp(min, max)),
+        (_, Some(color), _) if rgb => command.color = Some(color),
+        (_, _, Some((min, max))) => command.color_temp = Some(2700.clamp(min, max)),
+        _ if rgb => {
+            command.color = Some(DeviceColor {
+                r: 255,
+                g: 255,
+                b: 255,
+            })
+        }
+        _ => {}
+    }
+    command
+}
+
 /// How long to wait between the power-on and the colour frame, if at all:
 /// only for a quirked lamp, over the LAN, believed to be off, and only when
 /// the command carries a colour or colour temperature and no effect
@@ -1382,6 +1419,18 @@ async fn run_light_command(
     device: &Coordinator,
     command: &HassLightCommand,
 ) -> anyhow::Result<Option<ServiceDevice>> {
+    let without_effect;
+    let command = if command.effect.as_deref() == Some(NO_EFFECT) {
+        without_effect = leaving_effect(
+            command,
+            device.device_state().as_ref(),
+            device.get_color_temperature_range(),
+            device.supports_rgb(),
+        );
+        &without_effect
+    } else {
+        command
+    };
     let followup =
         (command.state != "OFF" && device.has_zone_light_entities()).then(|| (**device).clone());
     let is_light = device.device_type() == DeviceType::Light;
@@ -2070,6 +2119,56 @@ mod tests {
 
     fn light_command(json: &str) -> HassLightCommand {
         serde_json::from_str(json).expect("valid light command")
+    }
+
+    #[test]
+    fn the_effect_none_becomes_a_colour_command() {
+        let none = light_command(r#"{"state":"ON","effect":"None"}"#);
+        let state = |kelvin, r, g, b| DeviceState {
+            on: true,
+            light_on: Some(true),
+            online: None,
+            kelvin,
+            color: DeviceColor { r, g, b },
+            brightness: 50,
+            scene: Some("Aurora".to_string()),
+            mode: None,
+            mode_updated: None,
+            source: "LAN API",
+            updated: chrono::Utc::now(),
+        };
+        let range = Some((2700, 6500));
+        let run = |state: Option<&DeviceState>, range, rgb| {
+            let command = leaving_effect(&none, state, range, rgb);
+            assert_eq!(command.effect, None);
+            (command.color_temp, command.color.map(|c| (c.r, c.g, c.b)))
+        };
+
+        // What the light last reported
+        assert_eq!(
+            run(Some(&state(4000, 0, 0, 0)), range, true),
+            (Some(4000), None)
+        );
+        assert_eq!(
+            run(Some(&state(0, 10, 20, 30)), range, true),
+            (None, Some((10, 20, 30)))
+        );
+        // Nothing reported: warm white, within what the light can show
+        assert_eq!(run(None, range, true), (Some(2700), None));
+        assert_eq!(run(None, Some((3000, 5000)), true), (Some(3000), None));
+        // A light without colour temperature, as a group is
+        assert_eq!(run(None, None, true), (None, Some((255, 255, 255))));
+        assert_eq!(
+            run(Some(&state(4000, 0, 0, 0)), None, true),
+            (None, Some((255, 255, 255)))
+        );
+        assert_eq!(run(None, None, false), (None, None));
+
+        // A colour given with it is the one used
+        let red = light_command(r#"{"state":"ON","effect":"None","color":{"r":255,"g":0,"b":0}}"#);
+        let command = leaving_effect(&red, Some(&state(4000, 0, 0, 0)), range, true);
+        assert_eq!(command.color_temp, None);
+        assert_eq!(command.color, Some(DeviceColor { r: 255, g: 0, b: 0 }));
     }
 
     #[test]

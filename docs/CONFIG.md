@@ -286,6 +286,11 @@ let you trim or disable the published effect list. They are environment-only
 |*(none)*|`GOVEE_DISABLE_EFFECTS=true`|`disable_effects`|*(off)*|Stop publishing effect lists for every device. Use this if a long effect list breaks the Google Home integration.|
 |*(none)*|`GOVEE_ALLOWED_EFFECTS=Sunrise,Rainbow`|`allowed_effects`|*(all)*|Comma-separated allowlist; only effects matching these names are published. Keeps some effects while shrinking the payload.|
 
+A light with effects also offers **None**, first in the list, which ends the
+effect: the light goes back to the colour or colour temperature it last
+reported, or to warm white if it reports neither. `allowed_effects` does not
+remove it.
+
 `disable_effects` wins: if it is set, no effects are published regardless of
 `allowed_effects`. Both also apply to the effect lists on the web page.
 

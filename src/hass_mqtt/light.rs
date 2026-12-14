@@ -58,6 +58,10 @@ pub struct LightConfig {
     pub enabled_by_default: Option<bool>,
 }
 
+/// First in a light's effect list in Home Assistant: ends the effect and goes
+/// back to a single colour
+pub const NO_EFFECT: &str = "None";
+
 /// The effects offered for a device, to Home Assistant and on the web page:
 /// its scenes, less what `GOVEE_DISABLE_EFFECTS` and `GOVEE_ALLOWED_EFFECTS`
 /// rule out
@@ -208,7 +212,7 @@ impl DeviceLight {
             seg = segment.map(|n| format!("-{n}")).unwrap_or_default()
         );
 
-        let effect_list = if segment.is_some() {
+        let mut effect_list = if segment.is_some() {
             vec![]
         } else {
             effect_list(state, device).await.unwrap_or_else(|err| {
@@ -216,6 +220,9 @@ impl DeviceLight {
                 vec![]
             })
         };
+        if !effect_list.is_empty() {
+            effect_list.insert(0, NO_EFFECT.to_string());
+        }
 
         let effect = !effect_list.is_empty();
 
