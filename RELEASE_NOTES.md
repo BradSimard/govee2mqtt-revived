@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fifty-third pre-release
+# Govee to MQTT (Revived): fifty-fourth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,22 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fifty-third pre-release
+
+Five fixes. kaisengit found the last four on their own lamps and reported them
+in fleshinachair/govee2mqtt-revived#44.
+
+* **A new effect shows in Home Assistant at once.** For a light on your network
+  it could take up to 30 seconds.
+* **On and off are sent again if a lamp misses them**, up to three times. One
+  lost packet used to leave the lamp as it was.
+* **A brightness fade takes as long as you asked.** It ran longer.
+* **Effects on the H16B0 over the LAN.** None of them did anything.
+* **Plain scenes on the H60B0 over the LAN** (those with no settings of their
+  own) are sent in the form the lamp accepts.
+
+The two lamp fixes have not been tried by us.
 
 ## New since the fifty-second pre-release
 

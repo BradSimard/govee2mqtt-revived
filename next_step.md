@@ -17,10 +17,9 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 ## Road to 1.0
 
-Agreed with the owner on 2026-12-14. The forty-eighth pre-release (H6054 over
-IoT) is the last to add anything; after it, fixes only for about two weeks.
-Exceptions, at the owner's request: the effect None in the fifty-second, and a
-white temperature slider on the web page in the fifty-third.
+No feature freeze (the owner, 2026-12-14, replacing one announced with the
+forty-eighth). Getting fixes to users quickly is what this fork offers: each one
+goes in and is released as soon as it is ready. 1.0 waits for this list.
 
 - [ ] Owner runs the latest build daily at home (on 2026-12-14 they ran the
   35th, `2026.12.10.1336`, LAN only, with no problems reported).
@@ -34,12 +33,19 @@ white temperature slider on the web page in the fifty-third.
 - [ ] Release titled 1.0, keeping the date-style version number (a lower number
   may not be offered to existing installs; not verified).
 
-After 1.0, release less often. A separate beta add-on only if that is not
-enough.
+After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: fifty-third pre-release
+## Status: fifty-fourth pre-release
+
+On 2026-12-14: five fixes. A scene set from Home Assistant is published at once,
+LAN power commands are sent again when unconfirmed, fades keep to their length,
+and H16B0 and H60B0 scene framing (kaisengit, revived#44; not tried by us).
+
+---
+
+## Earlier status: fifty-third pre-release
 
 On 2026-12-14: the web page has None in its effect menu and a white temperature
 slider. The owner saw neither None there nor a way to white in the

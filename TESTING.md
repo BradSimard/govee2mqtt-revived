@@ -66,6 +66,15 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fifty-fourth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A light on your network (LAN) | In Home Assistant, pick an effect | Whether the effect's name shows at once |
+| Several lights on your network | Switch them all off and on together a few times | Whether any lamp is left behind |
+| A light on your network | Turn it on with a 30 second transition | How long the fade takes |
+| An H16B0, or an H60B0 without an API key | Try several effects | Which ones play |
+
 New in the fifty-third pre-release:
 
 | You have | Try | Tell us |

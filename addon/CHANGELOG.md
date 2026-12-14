@@ -1,5 +1,14 @@
 # Changelog
 
+## Fifty-fourth pre-release
+
+- A new effect shows in Home Assistant at once
+- On and off are sent again when a lamp on the LAN misses them
+- Brightness fades take as long as asked
+- H16B0 effects and plain H60B0 scenes work over the LAN
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fifty-third pre-release
 
 - The web page has a white temperature slider
