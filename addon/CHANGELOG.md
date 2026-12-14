@@ -1,5 +1,11 @@
 # Changelog
 
+## Fifty-ninth pre-release
+
+- Experimental part lights for the H16B0, H60B0 and H7025 (disabled until you enable them)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fifty-eighth pre-release
 
 - Lights have an Effect Speed control (not yet tried on a lamp)

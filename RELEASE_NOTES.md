@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fifty-eighth pre-release
+# Govee to MQTT (Revived): fifty-ninth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,18 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fifty-eighth pre-release
+
+* **Experimental: the separate lights of three lamps.** With LAN control, the
+  H60B0 gets its Ripple, Side and Lower lights, the H16B0 its Bar and two
+  Rings, and the H7025 each of its 15 bulbs, as lights marked
+  "(experimental)". They start disabled; enable them on the device's page. See
+  the [FAQ](docs/FAQ.md#can-i-control-the-separate-lights-of-my-lamp-experimental).
+  All of it was worked out by kaisengit on their own lamps (#44).
+
+**Not yet tried with this code.** Other models are unaffected, and nothing is
+sent to your lamp unless you enable and use one of the new lights.
 
 ## New since the fifty-seventh pre-release
 

@@ -37,7 +37,16 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: fifty-eighth pre-release
+## Status: fifty-ninth pre-release
+
+On 2026-12-14: experimental part lights for the H16B0, H60B0 and H7025 from
+kaisengit's fork (revived#44), added disabled. Waiting for kaisengit to try
+them. Not ported from that fork: the ripple flow rate, painting, the gradient
+switch and resetting parts when the whole lamp is set.
+
+---
+
+## Earlier status: fifty-eighth pre-release
 
 On 2026-12-14: effect speed (wez#190), built on wez#724 and kaisengit's fork,
 not yet tried on a lamp. Next: the lamp parts for H16B0, H60B0 and H7025 as

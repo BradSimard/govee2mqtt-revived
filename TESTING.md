@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fifty-ninth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| An H16B0, H60B0 or H7025 on the LAN | Enable the "(experimental)" lights and try colour, white, brightness, off and on for each | Which part or bulb reacted, anything that reacted which should not have, and anything that stayed dark |
+
 New in the fifty-eighth pre-release:
 
 | You have | Try | Tell us |
