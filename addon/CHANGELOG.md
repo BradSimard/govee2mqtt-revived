@@ -1,5 +1,12 @@
 # Changelog
 
+## Fifty-third pre-release
+
+- The web page has a white temperature slider
+- The web page's effect menu now has None, as Home Assistant's list does
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fifty-second pre-release
 
 - A light's effect list now starts with None, which ends the effect and goes back to a single colour

@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fifty-second pre-release
+# Govee to MQTT (Revived): fifty-third pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,18 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fifty-second pre-release
+
+Both on the bridge's web page.
+
+* **A white temperature slider.** The page only had a colour picker, so white
+  chosen there was mixed from the coloured LEDs, which is dim. Lights with a
+  colour temperature now have a slider from warm to cool.
+* **None is in the effect menu.** The last release added it to Home Assistant's
+  list only. It also shows while no effect is playing.
+
+Neither has been tried on a real light.
 
 ## New since the fifty-first pre-release
 

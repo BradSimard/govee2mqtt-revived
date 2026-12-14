@@ -19,7 +19,8 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 Agreed with the owner on 2026-12-14. The forty-eighth pre-release (H6054 over
 IoT) is the last to add anything; after it, fixes only for about two weeks.
-One exception, at the owner's request: the effect None in the fifty-second.
+Exceptions, at the owner's request: the effect None in the fifty-second, and a
+white temperature slider on the web page in the fifty-third.
 
 - [ ] Owner runs the latest build daily at home (on 2026-12-14 they ran the
   35th, `2026.12.10.1336`, LAN only, with no problems reported).
@@ -38,7 +39,15 @@ enough.
 
 ---
 
-## Status: fifty-second pre-release
+## Status: fifty-third pre-release
+
+On 2026-12-14: the web page has None in its effect menu and a white temperature
+slider. The owner saw neither None there nor a way to white in the
+fifty-second. 739 tests; neither change seen in a browser.
+
+---
+
+## Earlier status: fifty-second pre-release
 
 On 2026-12-14: a light's effect list starts with None, which ends the effect.
 The owner confirmed on their own setup that the fifty-first gave their DreamView
