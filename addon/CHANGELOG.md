@@ -1,5 +1,11 @@
 # Changelog
 
+## Fifty-second pre-release
+
+- A light's effect list now starts with None, which ends the effect and goes back to a single colour
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fifty-first pre-release
 
 - DreamView groups have all their effects again (since the forty-third pre-release a group offered only its first one)

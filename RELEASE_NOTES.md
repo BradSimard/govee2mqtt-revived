@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fifty-first pre-release
+# Govee to MQTT (Revived): fifty-second pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,16 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fifty-first pre-release
+
+One small addition, made although 1.0 is otherwise fixes only.
+
+* **None, to end an effect.** It is first in a light's effect list. Choosing it
+  sends the colour or colour temperature the light last reported, or warm white
+  if it reports neither. A DreamView group turns plain white, as Govee reports
+  no colour for it. An automation that steps through the whole effect list now
+  passes through None once each time round. Not tried on a real light.
 
 ## New since the fiftieth pre-release
 

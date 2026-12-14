@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fifty-second pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| Any light with effects | Pick an effect, then pick None at the top of the list | Whether the effect stops, and which colour the light goes to |
+
 New in the fifty-first pre-release:
 
 | You have | Try | Tell us |

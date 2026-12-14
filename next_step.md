@@ -19,6 +19,7 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 Agreed with the owner on 2026-12-14. The forty-eighth pre-release (H6054 over
 IoT) is the last to add anything; after it, fixes only for about two weeks.
+One exception, at the owner's request: the effect None in the fifty-second.
 
 - [ ] Owner runs the latest build daily at home (on 2026-12-14 they ran the
   35th, `2026.12.10.1336`, LAN only, with no problems reported).
@@ -37,7 +38,15 @@ enough.
 
 ---
 
-## Status: fifty-first pre-release
+## Status: fifty-second pre-release
+
+On 2026-12-14: a light's effect list starts with None, which ends the effect.
+The owner confirmed on their own setup that the fifty-first gave their DreamView
+group its effects back (112, from one). 739 tests.
+
+---
+
+## Earlier status: fifty-first pre-release
 
 On 2026-12-14: a DreamView group offers all its effects again. Their `paramId`
 is 0, so the de-duplication added in the forty-third kept only the first
