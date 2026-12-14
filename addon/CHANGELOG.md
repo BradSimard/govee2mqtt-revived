@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.14.1348
+
+- The add-on now comes from BradSimard/govee2mqtt-revived. Its image is `ghcr.io/bradsimard/govee2mqtt-revived`
+- "Scan Specific IP Addresses or Subnets" also takes an IPv4 subnet, such as `192.168.10.0/24` (at most a /22), to find devices on another subnet or VLAN without static IPs
+- H7105 fan, which the Platform API does not list: power, 12 speeds, oscillation and the night light with brightness, over IoT (needs a Govee account login)
+
+Details: https://github.com/BradSimard/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fiftieth pre-release
 
 - An incomplete status message from Govee's cloud no longer brings back an old power or colour reading (needs a Govee account login to apply)
