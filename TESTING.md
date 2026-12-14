@@ -66,6 +66,13 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the forty-sixth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A Tap-to-Run shortcut that starts a DreamView, a Govee account login and an API key | Run it from Home Assistant | Whether the DreamView starts, with the right effect |
+| H605C and a Govee account login | Turn **Video Mode** on, then off | Whether camera sync starts, and what the backlight shows after off |
+
 New in the forty-fifth pre-release:
 
 | You have | Try | Tell us |

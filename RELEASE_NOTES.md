@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): forty-fifth pre-release
+# Govee to MQTT (Revived): forty-sixth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,20 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the forty-fifth pre-release
+
+* **Tap-to-Run shortcuts run their DreamView steps.** They were dropped, so a
+  shortcut meant to start a DreamView, or change its effect, did nothing to it.
+  Needs a Govee account login and an API key. A step that switches a DreamView
+  off is still left alone. Tried by its author, not by us. From
+  [AnthonyJZuniga](https://github.com/AnthonyJZuniga) (wez#773).
+* **The H605C TV backlight has a Video Mode switch**, to start camera sync,
+  where Govee's cloud refused its DreamView toggle. Needs a Govee account login.
+  Switching it on was tried on one lamp; **switching it off was not tried on
+  this model.** The command is from
+  [cchip201](https://github.com/cchip201)
+  ([govee2mqtt-extended#75](https://github.com/florianhorner/govee2mqtt-extended/pull/75)).
 
 ## New since the forty-fourth pre-release
 

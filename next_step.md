@@ -15,7 +15,18 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 ---
 
-## Status: forty-fifth pre-release
+## Status: forty-sixth pre-release
+
+On 2026-12-14: added the Video Mode switch to the H605C (frame from
+govee2mqtt-extended#75; only the frame, not that change) and the DreamView
+one-click steps from wez#773 (applied to this fork's parser, with two fixes of
+our own). The weekly watch now lists Extended's pull requests and wez too.
+Not looked into: Extended pull requests 74 (dump-devices), 77 (H7180 rice
+cooker), and wez#754's later commits.
+
+---
+
+## Earlier status: forty-fifth pre-release
 
 On 2026-12-14: merged fork PRs 36, 37, 38 and 39 (infy1995; H2800 music
 sensitivity read back, music style restart after a desk change, desk colour
