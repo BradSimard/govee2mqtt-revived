@@ -755,6 +755,11 @@ struct ScenePrefixRules {
     prefixes: &'static [(&'static [u8], &'static [u8])],
 }
 
+/// Models that ignore a scene with no parameters if anything is uploaded
+/// ahead of its code (tested on the H60B0 by kaisengit,
+/// fleshinachair/govee2mqtt-revived#44). Others take the generic upload.
+const CODE_ALONE_WITHOUT_PARAMS: &[&str] = &["H60B0"];
+
 /// Used for any model without a specific entry below. This matches the
 /// behaviour that govee2mqtt had for every model prior to this table existing.
 const GENERIC_SCENE_RULES: ScenePrefixRules = ScenePrefixRules {
@@ -771,8 +776,10 @@ const SCENE_PREFIX_RULES: &[ScenePrefixRules] = &[
     // parameters keep the generic form, which was not tried without it.
     // The H2800 library is the same type. With 0x02 in front its "Siren"
     // showed plain blue; unchanged, it matched the Govee app by eye.
+    // On the H16B0 none of the effects did anything with 0x02 in front
+    // (tested by kaisengit, fleshinachair/govee2mqtt-revived#44).
     ScenePrefixRules {
-        skus: &["H607C", "H2800"],
+        skus: &["H607C", "H2800", "H16B0"],
         line_prefix: 0xa3,
         header: None,
         prefixes: &[(&[0x0a], &[0x0a]), (&[], &[0x02])],
@@ -964,6 +971,15 @@ impl SetSceneCode {
     fn encode(&self) -> anyhow::Result<Vec<u8>> {
         let bytes = data_encoding::BASE64.decode(self.scence_param.as_bytes())?;
 
+        // The scene code, which goes out as the final packet "line"
+        let hi = (self.code >> 8) as u8;
+        let lo = (self.code & 0xff) as u8;
+        let select_scene = finish(vec![0x33, 0x05, 0x04, lo, hi]);
+
+        if bytes.is_empty() && CODE_ALONE_WITHOUT_PARAMS.contains(&self.sku.as_str()) {
+            return Ok(select_scene);
+        }
+
         let rules = ScenePrefixRules::for_sku(&self.sku);
         let bytes = rules.apply(bytes);
 
@@ -996,10 +1012,7 @@ impl SetSceneCode {
             padded.append(&mut padded_chunk);
         }
 
-        // and finally encode the scene code as the final packet "line"
-        let hi = (self.code >> 8) as u8;
-        let lo = (self.code & 0xff) as u8;
-        padded.append(&mut finish(vec![0x33, 0x05, 0x04, lo, hi]));
+        padded.extend(select_scene);
         Ok(padded)
     }
 
@@ -2688,6 +2701,30 @@ a3 ff 00 01 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 5d
         // Too short to hold anything after the header: left for the prefixes
         assert_eq!(rules.apply(vec![0x51]), vec![0x02, 0x51]);
         assert_eq!(rules.apply(vec![]), vec![0x02]);
+    }
+
+    #[test]
+    fn scene_prefix_rules_h16b0_keep_type_6_parameters_verbatim() {
+        let rules = ScenePrefixRules::for_sku("H16B0");
+        assert_eq!(rules.apply(vec![0x0a, 0x01, 0x03]), vec![0x0a, 0x01, 0x03]);
+    }
+
+    #[test]
+    fn an_h60b0_scene_without_parameters_is_selected_by_its_code_alone() {
+        let frames = |sku: &str| {
+            SetSceneCode::new(10, String::new(), sku.to_string())
+                .encode()
+                .unwrap()
+        };
+
+        let alone = frames("H60B0");
+        assert_eq!(alone.len(), 20);
+        assert_eq!(&alone[..5], &[0x33, 0x05, 0x04, 0x0a, 0x00]);
+
+        // Other models get the generic upload ahead of the code
+        let generic = frames("H607C");
+        assert_eq!(generic.len(), 40);
+        assert_eq!(&generic[20..], &alone[..]);
     }
 
     /// H6022 has two rules; the one matching the actual prefix must win.

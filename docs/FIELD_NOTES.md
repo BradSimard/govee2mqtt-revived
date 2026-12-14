@@ -89,6 +89,11 @@ and H60B0 rules are in `src/ble.rs`.
   `58` plus the complete parameters, and `58` plus the body without the header.
   `58` replacing the leading `50` was accepted but played a different animation.
 - Not tried: the H6009 (`sceneType` 1).
+- Reported by kaisengit in
+  [#44](https://github.com/fleshinachair/govee2mqtt-revived/issues/44), tested on
+  their lamps and not on ours: the H16B0 wants parameters starting `0a` sent as
+  they are, and the H60B0 ignores a scene with no parameters unless its code is
+  sent alone. Both are in `src/ble.rs`.
 
 ## Devices
 
