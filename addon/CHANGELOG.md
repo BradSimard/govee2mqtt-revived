@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.14.1414
+
+- The images are now on Docker Hub: `gossamersolid/govee2mqtt-revived`
+
 ## 2026.12.14.1412
 
 - Same as 2026.12.14.1348, whose add-on image was not published
