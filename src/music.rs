@@ -352,6 +352,15 @@ pub fn music_style_for_lan(sku: &str, name: &str) -> Option<&'static MusicStyle>
         .find(|style| style.name.eq_ignore_ascii_case(name))
 }
 
+/// Whether the sensitivity a SKU reports in `aa 05 13` is the one the bridge
+/// writes: true where styles are switched over LAN with the activation frame,
+/// which carries it. The Platform API's sensitivity is a separate slot.
+pub fn reports_written_sensitivity(sku: &str) -> bool {
+    MUSIC_PROFILES
+        .iter()
+        .any(|entry| entry.sku == sku && entry.lan_activation)
+}
+
 /// Whether a SKU's style ids are known, from read-back, but no palette
 /// frames have been tried on it
 pub fn music_styles_read_back_only(sku: &str) -> bool {

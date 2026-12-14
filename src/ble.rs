@@ -1751,7 +1751,7 @@ pub struct Base64HexBytes(HexBytes);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LightModeReport {
     Scene(u16),
-    Music { style: u8 },
+    Music { style: u8, sensitivity: u8 },
     Other(u8),
 }
 
@@ -1766,7 +1766,10 @@ impl LightModeReport {
         }
         match body {
             [0xaa, 0x05, 0x04, lo, hi, ..] => Some(Self::Scene(u16::from_le_bytes([*lo, *hi]))),
-            [0xaa, 0x05, 0x13, style, ..] => Some(Self::Music { style: *style }),
+            [0xaa, 0x05, 0x13, style, sensitivity, ..] => Some(Self::Music {
+                style: *style,
+                sensitivity: *sensitivity,
+            }),
             [0xaa, 0x05, mode, ..] => Some(Self::Other(*mode)),
             _ => None,
         }
@@ -2548,7 +2551,10 @@ a3 ff 00 01 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 5d
         // Captured from an H2800 playing the music style "Cover" (0xa4)
         assert_eq!(
             frame("qgUTpGQBAP8AAAAAAAAAAAAAAII=").light_mode_report(),
-            Some(LightModeReport::Music { style: 0xa4 })
+            Some(LightModeReport::Music {
+                style: 0xa4,
+                sensitivity: 100
+            })
         );
         // Another part of the same status report
         assert_eq!(

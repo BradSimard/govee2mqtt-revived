@@ -312,12 +312,15 @@ the style would switch the light into music mode (and power it on) as a side
 effect of moving a slider. On a light that switches music styles over LAN (the
 H2800, see [MUSIC_MODE.md](MUSIC_MODE.md)) a `Music:` effect goes over LAN with
 this value, and while the light plays such a style a slider move is sent to it
-at once.
+at once. Such a light also reports its sensitivity, so there the entity shows
+the light's own value, a change made in the Govee app included, and is known
+again soon after a restart.
 
 The value is held in memory. After a Govee2MQTT restart the entity reads as
 unknown until you set it again, and a `Music:` effect selected in the meantime
-uses the default of 100. Govee offers no way to read the current sensitivity
-back from a light, so the bridge cannot recover it.
+uses the default of 100. The Platform API offers no way to read the current
+sensitivity back from a light; only the lights described above, which report
+it themselves, have it restored.
 
 A **Clear Music Sensitivity** button ships alongside the slider and forgets the
 stored value, putting the entity back to unknown and the next `Music:` effect

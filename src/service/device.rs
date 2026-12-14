@@ -1452,20 +1452,31 @@ impl Device {
                     }
                 }
             },
-            LightModeReport::Music { style } => match self.offered_music_effect(style) {
-                Some(name) => {
-                    self.active_scene = Some(name);
-                    self.scene_from_report = true;
+            LightModeReport::Music { style, sensitivity } => {
+                // On a light whose styles the bridge switches over LAN, the
+                // reported sensitivity is the one the bridge writes, so the
+                // Music Sensitivity entity shows the light's own value, a
+                // change made in the Govee app included
+                if crate::music::reports_written_sensitivity(&self.sku) && sensitivity <= 100 {
+                    self.music_sensitivity = Some(sensitivity);
                 }
-                // As for a scene code with no name: a style the bridge set
-                // stays, an effect named from an earlier report is over
-                None => {
-                    log::debug!("{self} reports music style {style:#04x}, which has no known name");
-                    if self.scene_from_report {
-                        self.forget_reported_scene();
+                match self.offered_music_effect(style) {
+                    Some(name) => {
+                        self.active_scene = Some(name);
+                        self.scene_from_report = true;
+                    }
+                    // As for a scene code with no name: a style the bridge
+                    // set stays, an effect named from an earlier report is over
+                    None => {
+                        log::debug!(
+                            "{self} reports music style {style:#04x}, which has no known name"
+                        );
+                        if self.scene_from_report {
+                            self.forget_reported_scene();
+                        }
                     }
                 }
-            },
+            }
             LightModeReport::Other(mode) => {
                 if self.scene_from_report {
                     self.forget_reported_scene();
@@ -2917,17 +2928,29 @@ mod test {
         let mut device = light_with_scene_codes();
         device.set_http_device_info(h2800_music_info());
 
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x53 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), Some("Music: Energic"));
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x42 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x42,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), Some("Music: MusicSurround"));
 
         // A style with no known id ends an effect named from a report
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x77 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x77,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), None);
 
         // Back to a scene
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x31 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x31,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), Some("Music: Rhythm"));
         device.set_reported_light_mode(LightModeReport::Scene(33305));
         assert_eq!(device.active_scene_name(), Some("Neon City"));
@@ -2940,7 +2963,10 @@ mod test {
         device.set_active_scene(Some("Music: Energic"));
         let_scene_command_settle(&mut device);
         // Cover is in the table, but this device does not offer it
-        device.set_reported_light_mode(LightModeReport::Music { style: 0xa4 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0xa4,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), Some("Music: Energic"));
     }
 
@@ -2961,11 +2987,35 @@ mod test {
         assert!(other.lan_music_style("Music: Rhythm").is_none());
     }
 
+    /// The H2800 reports the sensitivity the bridge writes over LAN; a model
+    /// whose report holds another slot than the Platform API's keeps the
+    /// stored value
+    #[test]
+    fn reported_music_sensitivity_fills_the_entity_where_it_is_the_written_one() {
+        let mut device = light_with_scene_codes();
+        assert_eq!(device.music_sensitivity_value(), None);
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 40,
+        });
+        assert_eq!(device.music_sensitivity_value(), Some(40));
+
+        let mut other = Device::new("H607C", "AA:BB:CC:DD:EE:FF:42:2A");
+        other.set_reported_light_mode(LightModeReport::Music {
+            style: 0x72,
+            sensitivity: 40,
+        });
+        assert_eq!(other.music_sensitivity_value(), None);
+    }
+
     /// The first status report can come before the Platform API's device list
     #[test]
     fn music_style_reported_early_is_named_once_the_styles_are_known() {
         let mut device = light_with_scene_codes();
-        device.set_reported_light_mode(LightModeReport::Music { style: 0x53 });
+        device.set_reported_light_mode(LightModeReport::Music {
+            style: 0x53,
+            sensitivity: 100,
+        });
         assert_eq!(device.active_scene_name(), None);
         device.set_http_device_info(h2800_music_info());
         assert_eq!(device.active_scene_name(), Some("Music: Energic"));
