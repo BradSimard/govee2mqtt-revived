@@ -408,6 +408,7 @@ mod test {
                     ("work_mode", "1"),
                     ("units", "C"),
                     ("zone", "wall"),
+                    ("part", "ripple"),
                 ],
             )?;
             assert_eq!(

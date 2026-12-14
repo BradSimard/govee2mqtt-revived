@@ -82,6 +82,7 @@ macro_rules! mqtt_routes {
             LIGHT_COMMAND_ROUTE => mqtt_light_command,
             LIGHT_SEGMENT_COMMAND_ROUTE => mqtt_light_segment_command,
             LIGHT_ZONE_COMMAND_ROUTE => crate::hass_mqtt::zone_light::mqtt_zone_light_command,
+            LAMP_PART_COMMAND_ROUTE => crate::hass_mqtt::lamp_part::mqtt_lamp_part_command,
             SWITCH_COMMAND_ROUTE => mqtt_switch_command,
             ONECLICK_ROUTE => mqtt_oneclick,
             PURGE_CACHES_ROUTE => mqtt_purge_caches,
@@ -95,7 +96,6 @@ macro_rules! mqtt_routes {
                 crate::hass_mqtt::number::mqtt_music_sensitivity_command,
             MUSIC_SENSITIVITY_CLEAR_ROUTE =>
                 crate::hass_mqtt::number::mqtt_clear_music_sensitivity_command,
-            LAMP_PART_COMMAND_ROUTE => crate::hass_mqtt::lamp_part::mqtt_lamp_part_command,
             EFFECT_SPEED_COMMAND_ROUTE =>
                 crate::hass_mqtt::number::mqtt_effect_speed_command,
             HUMIDIFIER_SET_TARGET_ROUTE => mqtt_humidifier_set_target,
@@ -2279,6 +2279,10 @@ mod tests {
                 "mqtt_zone_light_command",
             ),
             (
+                "gv2mqtt/light/:id/part/:part/command",
+                "mqtt_lamp_part_command",
+            ),
+            (
                 "gv2mqtt/switch/:id/command/:instance",
                 "mqtt_switch_command",
             ),
@@ -2308,10 +2312,6 @@ mod tests {
                 "mqtt_clear_music_sensitivity_command",
             ),
             ("gv2mqtt/:id/set-effect-speed", "mqtt_effect_speed_command"),
-            (
-                "gv2mqtt/light/:id/part/:part/command",
-                "mqtt_lamp_part_command",
-            ),
             (
                 "gv2mqtt/humidifier/:id/set-target",
                 "mqtt_humidifier_set_target",
