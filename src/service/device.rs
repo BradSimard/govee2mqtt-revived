@@ -5,6 +5,7 @@ use crate::ble::{
     NotifySegmentColors, NotifyZoneState, SegmentColor, ZoneToggle,
 };
 use crate::commands::serve::POLL_INTERVAL;
+use crate::lamp_parts::PartState;
 use crate::lan_api::{DeviceColor, DeviceStatus as LanDeviceStatus, LanDevice};
 use crate::platform_api::{
     DeviceCapability, DeviceCapabilityState, DeviceType, HttpDeviceInfo, HttpDeviceState,
@@ -335,6 +336,8 @@ pub struct Device {
     effect_speed: Option<u8>,
     /// The offered effects whose speed can be set
     effects_with_speed: HashSet<String>,
+    /// What was last asked of each part of a lamp, see `lamp_parts`
+    lamp_parts: HashMap<&'static str, PartState>,
     /// What the light last said it is showing, kept for a catalog that loads
     /// later. A scene command from the bridge discards it.
     reported_light_mode: Option<LightModeReport>,
@@ -1610,6 +1613,15 @@ impl Device {
                 }
             }
         }
+    }
+
+    /// `None` if nothing has been asked of the part since the bridge started
+    pub fn lamp_part_state(&self, slug: &str) -> Option<PartState> {
+        self.lamp_parts.get(slug).copied()
+    }
+
+    pub fn set_lamp_part_state(&mut self, slug: &'static str, state: PartState) {
+        self.lamp_parts.insert(slug, state);
     }
 
     pub fn set_effects_with_speed(&mut self, effects: HashSet<String>) {

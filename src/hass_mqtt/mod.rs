@@ -9,6 +9,7 @@ pub mod event;
 pub mod fan;
 pub mod humidifier;
 pub mod instance;
+pub mod lamp_part;
 pub mod light;
 pub mod number;
 pub mod scene;

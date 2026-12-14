@@ -2,13 +2,13 @@ use crate::hass_mqtt::climate::mqtt_set_temperature;
 use crate::hass_mqtt::command_routes::{
     device_id_segment, CommandTopic, AUTO_STOP_ROUTE, EFFECT_SPEED_COMMAND_ROUTE,
     ENERGY_COUNTER_ROUTE, FAN_COMMAND_ROUTE, FAN_SET_PERCENTAGE_ROUTE, HUMIDIFIER_SET_MODE_ROUTE,
-    HUMIDIFIER_SET_TARGET_ROUTE, LIGHT_COMMAND_ROUTE, LIGHT_SEGMENT_COMMAND_ROUTE,
-    LIGHT_ZONE_COMMAND_ROUTE, MUSIC_SENSITIVITY_CLEAR_ROUTE, MUSIC_SENSITIVITY_COMMAND_ROUTE,
-    NUMBER_COMMAND_ROUTE, ONECLICK_ROUTE, ONETAP_ADJUST_ROUTE, PURGE_CACHES_ROUTE,
-    REQUEST_PLATFORM_DATA_ROUTE, SCENE_NEXT_ROUTE, SCENE_PREV_ROUTE, SET_BRIGHTNESS_PREF_ROUTE,
-    SET_GROUP_WHITE_ROUTE, SET_HDMI_SOURCE_ROUTE, SET_MODE_SCENE_ROUTE, SET_MOTION_DISTANCE_ROUTE,
-    SET_MOTION_TIMEOUT_ROUTE, SET_MUSIC_PALETTE_ROUTE, SET_PIXELS_ROUTE, SET_POWER_MEMORY_ROUTE,
-    SET_TEMPERATURE_ROUTE, SET_WORK_MODE_ROUTE, SWITCH_COMMAND_ROUTE,
+    HUMIDIFIER_SET_TARGET_ROUTE, LAMP_PART_COMMAND_ROUTE, LIGHT_COMMAND_ROUTE,
+    LIGHT_SEGMENT_COMMAND_ROUTE, LIGHT_ZONE_COMMAND_ROUTE, MUSIC_SENSITIVITY_CLEAR_ROUTE,
+    MUSIC_SENSITIVITY_COMMAND_ROUTE, NUMBER_COMMAND_ROUTE, ONECLICK_ROUTE, ONETAP_ADJUST_ROUTE,
+    PURGE_CACHES_ROUTE, REQUEST_PLATFORM_DATA_ROUTE, SCENE_NEXT_ROUTE, SCENE_PREV_ROUTE,
+    SET_BRIGHTNESS_PREF_ROUTE, SET_GROUP_WHITE_ROUTE, SET_HDMI_SOURCE_ROUTE, SET_MODE_SCENE_ROUTE,
+    SET_MOTION_DISTANCE_ROUTE, SET_MOTION_TIMEOUT_ROUTE, SET_MUSIC_PALETTE_ROUTE, SET_PIXELS_ROUTE,
+    SET_POWER_MEMORY_ROUTE, SET_TEMPERATURE_ROUTE, SET_WORK_MODE_ROUTE, SWITCH_COMMAND_ROUTE,
 };
 use crate::hass_mqtt::enumerator::{
     enumerate_all_entites, enumerate_entities_for_device, enumerate_entities_for_devices,
@@ -95,6 +95,7 @@ macro_rules! mqtt_routes {
                 crate::hass_mqtt::number::mqtt_music_sensitivity_command,
             MUSIC_SENSITIVITY_CLEAR_ROUTE =>
                 crate::hass_mqtt::number::mqtt_clear_music_sensitivity_command,
+            LAMP_PART_COMMAND_ROUTE => crate::hass_mqtt::lamp_part::mqtt_lamp_part_command,
             EFFECT_SPEED_COMMAND_ROUTE =>
                 crate::hass_mqtt::number::mqtt_effect_speed_command,
             HUMIDIFIER_SET_TARGET_ROUTE => mqtt_humidifier_set_target,
@@ -2307,6 +2308,10 @@ mod tests {
                 "mqtt_clear_music_sensitivity_command",
             ),
             ("gv2mqtt/:id/set-effect-speed", "mqtt_effect_speed_command"),
+            (
+                "gv2mqtt/light/:id/part/:part/command",
+                "mqtt_lamp_part_command",
+            ),
             (
                 "gv2mqtt/humidifier/:id/set-target",
                 "mqtt_humidifier_set_target",

@@ -6,6 +6,7 @@ use crate::hass_mqtt::event::{reads_probes, EventConfig};
 use crate::hass_mqtt::fan::Fan;
 use crate::hass_mqtt::humidifier::Humidifier;
 use crate::hass_mqtt::instance::EntityList;
+use crate::hass_mqtt::lamp_part::LampPartLight;
 use crate::hass_mqtt::light::DeviceLight;
 use crate::hass_mqtt::number::{
     has_adjustable_range, BrightnessPrefNumber, EffectSpeedNumber, MotionTimeoutNumber,
@@ -304,6 +305,13 @@ pub async fn enumerate_entities_for_device(
             entities.add(CapabilitySwitch::motion_mode(d, state).await?);
             entities.add(MotionDistanceSelect::new(d, state)?);
             entities.add(MotionTimeoutNumber::new(d, state)?);
+        }
+    }
+
+    // Experimental: the separate lights of some lamps, added disabled
+    if d.lan_device.is_some() {
+        for part in crate::lamp_parts::parts(&d.sku) {
+            entities.add(LampPartLight::for_device(d, state, part)?);
         }
     }
 
@@ -860,6 +868,36 @@ mod test {
              device must contribute none (no partial entity set): got {} entities",
             entities.len()
         );
+    }
+
+    /// The experimental part lights are added to the three tried models when
+    /// they are on the LAN, and change nothing else
+    #[tokio::test]
+    async fn lamp_parts_only_add_to_the_tried_models() {
+        let ids = |sku: &'static str, lan: bool| async move {
+            let mut device = ServiceDevice::new(sku, DEVICE_ID);
+            if lan {
+                device.set_lan_device(crate::lan_api::LanDevice {
+                    ip: "127.0.0.1".parse().unwrap(),
+                    device: DEVICE_ID.to_string(),
+                    sku: sku.to_string(),
+                    ble_version_hard: String::new(),
+                    ble_version_soft: String::new(),
+                    wifi_version_hard: String::new(),
+                    wifi_version_soft: String::new(),
+                });
+            }
+            let entities = enumerate_for_device(&device).await;
+            let ids = entities.unique_ids();
+            ids.iter().filter(|id| id.contains("-part-")).count()
+        };
+
+        assert_eq!(ids("H60B0", true).await, 3);
+        assert_eq!(ids("H16B0", true).await, 3);
+        assert_eq!(ids("H7025", true).await, 15);
+        assert_eq!(ids("H60B0", false).await, 0);
+        assert_eq!(ids("H6062", true).await, 0);
+        assert_eq!(ids("H2800", true).await, 0);
     }
 
     #[tokio::test]

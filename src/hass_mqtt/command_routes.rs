@@ -26,6 +26,7 @@ command_routes! {
     LIGHT_COMMAND_ROUTE = "gv2mqtt/light/:id/command";
     LIGHT_SEGMENT_COMMAND_ROUTE = "gv2mqtt/light/:id/command/:segment";
     LIGHT_ZONE_COMMAND_ROUTE = "gv2mqtt/light/:id/zone/:zone/command";
+    LAMP_PART_COMMAND_ROUTE = "gv2mqtt/light/:id/part/:part/command";
     SWITCH_COMMAND_ROUTE = "gv2mqtt/switch/:id/command/:instance";
     ONECLICK_ROUTE = "gv2mqtt/oneclick";
     PURGE_CACHES_ROUTE = "gv2mqtt/purge-caches";

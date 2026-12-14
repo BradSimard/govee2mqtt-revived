@@ -93,6 +93,30 @@ If it doesn't, [file an issue](https://github.com/fleshinachair/govee2mqtt-reviv
 your device SKU and we can investigate whether a quirks entry is needed.
 See [Supported Devices](SKUS.md) for more details.
 
+## Can I control the separate lights of my lamp? (experimental)
+
+For three models only, on the LAN API:
+
+| Model | Parts |
+|---|---|
+| H60B0 | Ripple Light, Side Light, Lower Light |
+| H16B0 | Bar, Upper Ring, Lower Ring |
+| H7025 | Bulb 1 to Bulb 15 |
+
+Each is a light called "... (experimental)", which starts **disabled**: enable
+it on the device's page in Home Assistant. Nothing is sent to your lamp unless
+you use one.
+
+* The lamp does not report its parts, so what is shown is what was last asked
+  for. A change made to the whole lamp, or in the Govee app, is not reflected.
+* An H7025 bulb has no off switch: "off" dims it to 1%, and it stays dim until
+  you switch that bulb on again.
+* On the H60B0, the Ripple Light and the Lower Light cannot be on together.
+
+The packets were worked out by kaisengit on their own lamps. Other models are
+not offered, as a wrong packet can leave a lamp dark; if you have one and would
+test it, open an issue.
+
 ## How do I change the speed of an effect?
 
 Lights have an **Effect Speed** control, from 0% to 100%. 50% is the effect as

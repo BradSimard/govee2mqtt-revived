@@ -11,6 +11,7 @@ mod ble;
 mod cache;
 mod commands;
 mod hass_mqtt;
+mod lamp_parts;
 mod lan_api;
 mod music;
 #[macro_use]
