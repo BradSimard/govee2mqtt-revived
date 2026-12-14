@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fifty-first pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A DreamView group and an API key | Open the group's effect list, and pick a few effects | Whether the list matches the Govee app, and whether each effect starts |
+
 New in the fiftieth pre-release:
 
 | You have | Try | Tell us |

@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fiftieth pre-release
+# Govee to MQTT (Revived): fifty-first pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,15 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fiftieth pre-release
+
+A fix only, and one to take if you have a DreamView group.
+
+* **DreamView groups have all their effects again.** Since the forty-third
+  pre-release a group offered only its first effect: a change meant to drop one
+  duplicate scene name ("Aurora" beside "Aurora-A") also dropped every effect
+  after the first. Reported by tonynine99 (#41).
 
 ## New since the forty-ninth pre-release
 

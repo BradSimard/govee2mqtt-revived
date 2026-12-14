@@ -1,5 +1,11 @@
 # Changelog
 
+## Fifty-first pre-release
+
+- DreamView groups have all their effects again (since the forty-third pre-release a group offered only its first one)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fiftieth pre-release
 
 - An incomplete status message from Govee's cloud no longer brings back an old power or colour reading (needs a Govee account login to apply)

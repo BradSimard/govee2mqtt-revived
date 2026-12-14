@@ -37,7 +37,15 @@ enough.
 
 ---
 
-## Status: fiftieth pre-release
+## Status: fifty-first pre-release
+
+On 2026-12-14: a DreamView group offers all its effects again. Their `paramId`
+is 0, so the de-duplication added in the forty-third kept only the first
+(fork issue 41). 738 tests.
+
+---
+
+## Earlier status: fiftieth pre-release
 
 On 2026-12-14: an IoT status with only a mode no longer makes the cached power
 and colour current (florianhorner/govee2mqtt-extended#79). 737 tests.
