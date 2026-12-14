@@ -207,6 +207,23 @@ pub struct HardwareSettingsState {
     pub radar_config_read_at: Option<DateTime<Utc>>,
 }
 
+/// Something the bridge has just asked a group to show
+#[derive(Debug, Clone, Copy)]
+pub enum GroupLight {
+    Colour(DeviceColor),
+    Kelvin(u32),
+    Brightness(u8),
+}
+
+/// What a group was last asked to show
+#[derive(Default, Clone, Debug)]
+struct AssumedGroupLight {
+    color: DeviceColor,
+    /// 0 while the group shows a colour
+    kelvin: u32,
+    brightness: Option<u8>,
+}
+
 #[derive(Default, Clone, Debug)]
 pub struct Device {
     pub sku: String,
@@ -232,6 +249,7 @@ pub struct Device {
     /// For a group, which Govee reports no status for: whether the last
     /// command from this bridge turned it on or off, and when
     assumed_group_power: Option<(bool, DateTime<Utc>)>,
+    assumed_group_light: AssumedGroupLight,
 
     pub undoc_device_info: Option<UndocDeviceInfo>,
     pub last_undoc_device_info_update: Option<DateTime<Utc>>,
@@ -1344,8 +1362,27 @@ impl Device {
         true
     }
 
+    /// Records what the bridge has just asked a group to show
+    pub fn assume_group_light(&mut self, light: GroupLight) {
+        if !self.is_group() {
+            return;
+        }
+        let assumed = &mut self.assumed_group_light;
+        match light {
+            GroupLight::Colour(color) => {
+                assumed.color = color;
+                assumed.kelvin = 0;
+            }
+            GroupLight::Kelvin(kelvin) => {
+                assumed.color = DeviceColor::default();
+                assumed.kelvin = kelvin;
+            }
+            GroupLight::Brightness(percent) => assumed.brightness = Some(percent),
+        }
+    }
+
     /// What the bridge last asked a group to do, standing in for its state.
-    /// Brightness and colour are not tracked: an assumed brightness is full.
+    /// Until a brightness has been asked for, it is taken to be full.
     fn compute_assumed_group_state(&self) -> Option<DeviceState> {
         let (on, updated) = self.assumed_group_power?;
         if !self.is_group() {
@@ -1355,10 +1392,14 @@ impl Device {
             on,
             light_on: Some(on),
             online: None,
-            brightness: if on { 100 } else { 0 },
-            color: DeviceColor::default(),
-            kelvin: 0,
-            scene: None,
+            brightness: if on {
+                self.assumed_group_light.brightness.unwrap_or(100)
+            } else {
+                0
+            },
+            color: self.assumed_group_light.color,
+            kelvin: self.assumed_group_light.kelvin,
+            scene: self.shown_scene_name().map(str::to_string),
             mode: None,
             mode_updated: None,
             source: "ASSUMED",
@@ -2206,6 +2247,23 @@ mod test {
         let state = group.device_state().expect("assumed state");
         assert!(!state.on);
         assert_eq!(state.light_on, Some(false));
+    }
+
+    #[test]
+    fn a_group_keeps_what_it_was_asked_to_show() {
+        let mut group = Device::new("GeneralGroup", "11263859");
+        group.assume_group_light(GroupLight::Kelvin(3000));
+        group.assume_group_light(GroupLight::Brightness(40));
+        assert!(group.device_state().is_none(), "no power asked for yet");
+
+        group.assume_group_power(true);
+        let state = group.device_state().expect("assumed state");
+        assert_eq!((state.kelvin, state.brightness), (3000, 40));
+
+        let red = DeviceColor { r: 255, g: 0, b: 0 };
+        group.assume_group_light(GroupLight::Colour(red));
+        let state = group.device_state().expect("assumed state");
+        assert_eq!((state.color, state.kelvin), (red, 0));
     }
 
     #[test]

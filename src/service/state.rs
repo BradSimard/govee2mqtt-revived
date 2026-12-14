@@ -11,7 +11,7 @@ use crate::platform_api::{
 };
 use crate::service::account_login::AccountLogin;
 use crate::service::coordinator::Coordinator;
-use crate::service::device::Device;
+use crate::service::device::{Device, GroupLight};
 use crate::service::hass::{topic_safe_id, HassClient};
 use crate::service::iot::IotClient;
 use crate::service::poll_backoff::PollBackoff;
@@ -827,6 +827,8 @@ impl State {
             if let Some(info) = &device.http_device_info {
                 log::info!("Using Platform API to set {device} brightness");
                 client.set_brightness(info, percent).await?;
+                self.assume_group_light(device, GroupLight::Brightness(percent))
+                    .await;
                 return Ok(());
             }
         }
@@ -874,6 +876,8 @@ impl State {
                 self.device_mut(&device.sku, &device.id)
                     .await
                     .set_active_scene(None);
+                self.assume_group_light(device, GroupLight::Kelvin(kelvin))
+                    .await;
                 return Ok(());
             }
         }
@@ -1580,6 +1584,9 @@ impl State {
                 self.device_mut(&device.sku, &device.id)
                     .await
                     .set_active_scene(None);
+                let color = crate::lan_api::DeviceColor { r, g, b };
+                self.assume_group_light(device, GroupLight::Colour(color))
+                    .await;
                 return Ok(());
             }
         }
@@ -1865,6 +1872,20 @@ impl State {
             if let Err(err) = self.notify_of_state_change(&device.id).await {
                 log::error!("Failed to report control result for {device}: {err:#}");
             }
+        }
+    }
+
+    /// Notes what a group was just asked to show, and reports it. Any other
+    /// device is left alone.
+    async fn assume_group_light(self: &Arc<Self>, device: &Device, light: GroupLight) {
+        if !device.is_group() {
+            return;
+        }
+        self.device_mut(&device.sku, &device.id)
+            .await
+            .assume_group_light(light);
+        if let Err(err) = self.notify_of_state_change(&device.id).await {
+            log::error!("Failed to report what {device} was asked to show: {err:#}");
         }
     }
 
