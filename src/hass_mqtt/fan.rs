@@ -26,7 +26,7 @@ use serde::Serialize;
 use serde_json::{json, Value as JsonValue};
 
 /// The instance name Govee uses for a fan or purifier's oscillation toggle.
-const OSCILLATION_INSTANCE: &str = "oscillationToggle";
+pub const OSCILLATION_INSTANCE: &str = "oscillationToggle";
 
 /// Home Assistant's sentinel for "this axis has no value right now".
 ///
@@ -267,8 +267,8 @@ impl Fan {
     }
 
     /// The fan of a device the Platform API does not describe, whose quirk
-    /// gives its IoT speeds: power and a speed slider, and nothing else that
-    /// has been seen on hardware. `Ok(None)` for any other such device, or
+    /// gives its IoT speeds: power, a speed slider and oscillation, and
+    /// nothing else that has been seen on hardware. `Ok(None)` for any other such device, or
     /// when IoT control is turned off for it, as then nothing could control
     /// it.
     fn iot_only(device: &ServiceDevice, state: &StateHandle) -> anyhow::Result<Option<Self>> {
@@ -307,10 +307,15 @@ impl Fan {
                 preset_mode_state_topic: None,
                 preset_modes: vec![],
                 payload_reset_preset_mode: None,
-                oscillation_command_topic: None,
-                oscillation_state_topic: None,
-                payload_oscillation_on: None,
-                payload_oscillation_off: None,
+                // The switch route, as for other fans; `mqtt_switch_command`
+                // sends it over IoT for this fan
+                oscillation_command_topic: Some(instantiate_route(
+                    SWITCH_COMMAND_ROUTE,
+                    &[("id", &id), ("instance", OSCILLATION_INSTANCE)],
+                )?),
+                oscillation_state_topic: Some(format!("gv2mqtt/fan/{id}/notify-oscillation")),
+                payload_oscillation_on: Some("ON"),
+                payload_oscillation_off: Some("OFF"),
             },
             state: state.clone(),
             device_id: device.id.to_string(),
@@ -468,7 +473,12 @@ impl EntityInstance for Fan {
         }
 
         if let Some(topic) = &self.fan.oscillation_state_topic {
-            if let Some(cap) = device.get_state_capability_by_instance(OSCILLATION_INSTANCE) {
+            if self.iot_speeds.is_some() {
+                if let Some(on) = device.iot_fan.oscillating() {
+                    client.publish(topic, if on { "ON" } else { "OFF" }).await?;
+                }
+            } else if let Some(cap) = device.get_state_capability_by_instance(OSCILLATION_INSTANCE)
+            {
                 if let Some(payload) = oscillation_payload(&cap.state) {
                     client.publish(topic, payload).await?;
                 }
@@ -652,7 +662,7 @@ pub async fn mqtt_fan_set_percentage(
     log::info!("mqtt_fan_set_percentage: {id}: {ordinal}");
     let device = state.resolve_device_for_control(&id).await?;
 
-    if device.http_device_info.is_none() && device.iot_fan_speeds().is_some() {
+    if device.is_iot_only_fan() {
         return match iot_fan_speed_action(&device, ordinal)? {
             None => fan_power(&state, &device, false).await,
             Some(speed) => state.iot_fan_set_speed(&device, speed).await,
@@ -1684,14 +1694,17 @@ mod test {
     }
 
     /// The H7105 tower fan is not in the Platform API at all
-    /// (upstream wez/govee2mqtt#237): it gets power and 12 speeds over IoT,
+    /// (upstream wez/govee2mqtt#237): it gets power, 12 speeds and oscillation over IoT,
     /// and none of the controls that have not been seen on hardware.
     #[tokio::test]
     async fn h7105_gets_an_iot_fan_with_twelve_speeds() {
         let device = ServiceDevice::new("H7105", DEVICE_ID);
         let json = config_for(&device).await;
 
-        assert_eq!(json["command_topic"], "gv2mqtt/fan/AABBCCDDEEFF1122/command");
+        assert_eq!(
+            json["command_topic"],
+            "gv2mqtt/fan/AABBCCDDEEFF1122/command"
+        );
         assert_eq!(
             json["percentage_command_topic"],
             "gv2mqtt/fan/AABBCCDDEEFF1122/set-percentage"
@@ -1700,12 +1713,16 @@ mod test {
         assert_eq!(json["speed_range_max"], 12);
         assert_eq!(json["optimistic"], false);
         assert_eq!(json["unique_id"], "gv2mqtt-AABBCCDDEEFF1122-fan");
-        for absent in [
-            "preset_mode_command_topic",
-            "preset_modes",
-            "oscillation_command_topic",
-        ] {
-            assert!(json.get(absent).is_none(), "{absent} must be absent: {json}");
+        assert_eq!(
+            json["oscillation_command_topic"],
+            "gv2mqtt/switch/AABBCCDDEEFF1122/command/oscillationToggle"
+        );
+        assert_eq!(json["payload_oscillation_on"], "ON");
+        for absent in ["preset_mode_command_topic", "preset_modes"] {
+            assert!(
+                json.get(absent).is_none(),
+                "{absent} must be absent: {json}"
+            );
         }
     }
 

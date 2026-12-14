@@ -1293,6 +1293,48 @@ mod test {
         assert_eq!(device.device_state().map(|s| s.on), Some(true));
     }
 
+    /// The H7105's night light: on in its status report, then what it pushed
+    /// when the night light was switched off in the Govee app
+    #[test]
+    fn h7105_reports_its_night_light() {
+        let mut device = Device::new("H7105", "AA:BB:CC:DD:EE:FF:11:22");
+        let status: Packet =
+            from_json(include_str!("../../test-data/h7105-iot-status.json")).unwrap();
+        merge_iot_packet(&mut device, "H7105", &status);
+        assert_eq!(device.iot_fan.night_light, Some(true));
+        assert_eq!(device.iot_fan.night_light_brightness, Some(0x64));
+
+        let push: Packet = from_json(include_str!(
+            "../../test-data/h7105-iot-night-light-push.json"
+        ))
+        .unwrap();
+        merge_iot_packet(&mut device, "H7105", &push);
+        assert_eq!(device.iot_fan.night_light, Some(false));
+        // The night light is not the fan's power
+        assert_eq!(device.device_state().map(|s| s.on), Some(true));
+    }
+
+    /// What an H7105 pushed when oscillation was switched on in the Govee app
+    #[test]
+    fn h7105_reports_oscillation() {
+        let mut device = Device::new("H7105", "AA:BB:CC:DD:EE:FF:11:22");
+        let status: Packet =
+            from_json(include_str!("../../test-data/h7105-iot-status.json")).unwrap();
+        merge_iot_packet(&mut device, "H7105", &status);
+        assert_eq!(device.iot_fan.oscillating(), Some(false));
+
+        let push: Packet = serde_json::from_value(serde_json::json!({
+            "sku": "H7105",
+            "device": "AA:BB:CC:DD:EE:FF:11:22",
+            "cmd": "multiSync",
+            "state": {"result": 1},
+            "op": {"command": ["qh0BAW4DhAEAAAAAAAAAAAAAAF8="]}
+        }))
+        .unwrap();
+        merge_iot_packet(&mut device, "H7105", &push);
+        assert_eq!(device.iot_fan.oscillating(), Some(true));
+    }
+
     /// What an H2800 pushed when a scene was picked in the Govee app: the
     /// scene command it was sent, with the contents zeroed.
     #[test]

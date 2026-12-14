@@ -1,12 +1,12 @@
 use crate::hass_mqtt::climate::mqtt_set_temperature;
 use crate::hass_mqtt::command_routes::{
     device_id_segment, CommandTopic, AUTO_STOP_ROUTE, ENERGY_COUNTER_ROUTE, FAN_COMMAND_ROUTE,
-    FAN_SET_PERCENTAGE_ROUTE, HUMIDIFIER_SET_MODE_ROUTE, HUMIDIFIER_SET_TARGET_ROUTE,
-    LIGHT_COMMAND_ROUTE, LIGHT_SEGMENT_COMMAND_ROUTE, LIGHT_ZONE_COMMAND_ROUTE,
-    MUSIC_SENSITIVITY_CLEAR_ROUTE, MUSIC_SENSITIVITY_COMMAND_ROUTE, NUMBER_COMMAND_ROUTE,
-    ONECLICK_ROUTE, ONETAP_ADJUST_ROUTE, PURGE_CACHES_ROUTE, REQUEST_PLATFORM_DATA_ROUTE,
-    SCENE_NEXT_ROUTE, SCENE_PREV_ROUTE, SET_BRIGHTNESS_PREF_ROUTE, SET_GROUP_WHITE_ROUTE,
-    SET_HDMI_SOURCE_ROUTE, SET_MODE_SCENE_ROUTE, SET_MOTION_DISTANCE_ROUTE,
+    FAN_NIGHT_LIGHT_COMMAND_ROUTE, FAN_SET_PERCENTAGE_ROUTE, HUMIDIFIER_SET_MODE_ROUTE,
+    HUMIDIFIER_SET_TARGET_ROUTE, LIGHT_COMMAND_ROUTE, LIGHT_SEGMENT_COMMAND_ROUTE,
+    LIGHT_ZONE_COMMAND_ROUTE, MUSIC_SENSITIVITY_CLEAR_ROUTE, MUSIC_SENSITIVITY_COMMAND_ROUTE,
+    NUMBER_COMMAND_ROUTE, ONECLICK_ROUTE, ONETAP_ADJUST_ROUTE, PURGE_CACHES_ROUTE,
+    REQUEST_PLATFORM_DATA_ROUTE, SCENE_NEXT_ROUTE, SCENE_PREV_ROUTE, SET_BRIGHTNESS_PREF_ROUTE,
+    SET_GROUP_WHITE_ROUTE, SET_HDMI_SOURCE_ROUTE, SET_MODE_SCENE_ROUTE, SET_MOTION_DISTANCE_ROUTE,
     SET_MOTION_TIMEOUT_ROUTE, SET_MUSIC_PALETTE_ROUTE, SET_PIXELS_ROUTE, SET_POWER_MEMORY_ROUTE,
     SET_TEMPERATURE_ROUTE, SET_WORK_MODE_ROUTE, SWITCH_COMMAND_ROUTE,
 };
@@ -101,6 +101,7 @@ macro_rules! mqtt_routes {
             SET_MUSIC_PALETTE_ROUTE => mqtt_set_music_palette,
             FAN_SET_PERCENTAGE_ROUTE => crate::hass_mqtt::fan::mqtt_fan_set_percentage,
             FAN_COMMAND_ROUTE => crate::hass_mqtt::fan::mqtt_fan_command,
+            FAN_NIGHT_LIGHT_COMMAND_ROUTE => crate::hass_mqtt::fan_night_light::mqtt_fan_night_light_command,
             ENERGY_COUNTER_ROUTE => mqtt_energy_counter,
             AUTO_STOP_ROUTE => crate::hass_mqtt::switch::mqtt_set_auto_stop,
             SET_PIXELS_ROUTE => mqtt_set_pixels,
@@ -1698,6 +1699,8 @@ async fn mqtt_switch_command(
     } else if instance == "motionMode" {
         state.device_set_motion_mode(&device, on).await?;
         publish_assumed_toggle_state(&state, &device, &instance, on).await?;
+    } else if instance == crate::hass_mqtt::fan::OSCILLATION_INSTANCE && device.is_iot_only_fan() {
+        state.iot_fan_set_oscillation(&device, on).await?;
     } else if instance == "videoMode" {
         // Synthetic toggle (see CapabilitySwitch::video_mode); not a real
         // Platform-API capability, so it must not fall through to set_toggle_state.
@@ -2208,6 +2211,10 @@ mod tests {
             ("gv2mqtt/:id/set-music-palette", "mqtt_set_music_palette"),
             ("gv2mqtt/fan/:id/set-percentage", "mqtt_fan_set_percentage"),
             ("gv2mqtt/fan/:id/command", "mqtt_fan_command"),
+            (
+                "gv2mqtt/light/:id/night-light/command",
+                "mqtt_fan_night_light_command",
+            ),
             ("gv2mqtt/energy/:id/counter", "mqtt_energy_counter"),
             ("gv2mqtt/:id/set-auto-stop", "mqtt_set_auto_stop"),
             ("gv2mqtt/:id/set-pixels", "mqtt_set_pixels"),

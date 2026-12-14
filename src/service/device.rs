@@ -985,6 +985,12 @@ impl Device {
         resolve_quirk(&self.sku).and_then(|quirk| quirk.iot_fan_speeds)
     }
 
+    /// A fan described only by its quirk and its IoT frames, because the
+    /// Platform API does not list it
+    pub fn is_iot_only_fan(&self) -> bool {
+        self.iot_fan_speeds().is_some() && self.http_device_info.is_none()
+    }
+
     pub fn set_humidifier_work_mode_and_param(&mut self, mode: u8, param: u8) {
         self.humidifier_work_mode.replace(mode);
         self.humidifier_param_by_mode.insert(mode, param);
