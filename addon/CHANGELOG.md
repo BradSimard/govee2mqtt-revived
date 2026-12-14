@@ -1,5 +1,16 @@
 # Changelog
 
+## Forty-fifth pre-release
+
+For the H2800 over the local network, each tried by its author on one lamp:
+
+- Music Sensitivity shows the lamp's own value, also after a restart
+- A music style starts again after a desk light change, as scenes do
+- A desk colour temperature set in the Govee app shows in Home Assistant
+- The Gradient Toggle no longer reads unknown when the bridge starts during a scene or music
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Forty-fourth pre-release
 
 - Music effects no longer fail on lights that require a colour, such as the H2800

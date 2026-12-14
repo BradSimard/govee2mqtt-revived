@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): forty-fourth pre-release
+# Govee to MQTT (Revived): forty-fifth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -30,6 +30,27 @@ cannot recover by itself, and relies on being restarted.
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
 
+## New since the forty-fourth pre-release
+
+All four are for the H2800 reached over the local network. Each was tried by its
+author on one lamp.
+
+* **Music Sensitivity shows the lamp's own value**, instead of reading "unknown"
+  after a restart, and follows a change made in the Govee app. **Clear Music
+  Sensitivity** now lasts only until the lamp next reports a music style
+  ([pull request 36](https://github.com/fleshinachair/govee2mqtt-revived/pull/36)).
+* **A music style starts again after you change the desk light**, as scenes
+  already do. A fixed colour chosen with the effect returns to automatic
+  ([pull request 37](https://github.com/fleshinachair/govee2mqtt-revived/pull/37)).
+* **A desk colour temperature set in the Govee app shows in Home Assistant**
+  ([pull request 38](https://github.com/fleshinachair/govee2mqtt-revived/pull/38)).
+* **The Gradient Toggle no longer reads "unknown"** when the bridge starts while
+  a scene or music is playing
+  ([pull request 39](https://github.com/fleshinachair/govee2mqtt-revived/pull/39)).
+
+All four are from [infy1995](https://github.com/infy1995), who also confirmed
+that picking a music style or a scene switches on an H2800 that is off.
+
 ## New since the forty-third pre-release
 
 * **`Music:` effects work on the H2800.** Govee refused them with "Missing
@@ -46,8 +67,7 @@ References such as `wez#739` are issues and pull requests in
   Music Sensitivity applied, including Sway, which did not switch through
   Govee's cloud. Moving the **Music Sensitivity** slider while a style plays
   now takes effect immediately, and returns the style to its own colours.
-  Tried by its author on one H2800. Selecting a style while the lamp is off has
-  not been reported on
+  Tried by its author on one H2800
   ([pull request 35](https://github.com/fleshinachair/govee2mqtt-revived/pull/35)).
 
 All three are from [infy1995](https://github.com/infy1995).

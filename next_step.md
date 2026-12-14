@@ -15,7 +15,18 @@ mappings come from reading issue text and code, not from reproducing bugs.
 
 ---
 
-## Status: forty-fourth pre-release
+## Status: forty-fifth pre-release
+
+On 2026-12-14: merged fork PRs 36, 37, 38 and 39 (infy1995; H2800 music
+sensitivity read back, music style restart after a desk change, desk colour
+temperature read back, gradient asked during a scene). infy1995 confirmed that
+an off H2800 wakes on a music style or scene sent over LAN. Open: fork issue 40
+(custom DIY scenes; the reporter's log shows no API key); wez#773 unread; weekly
+Watch Extended first run 2026-12-14.
+
+---
+
+## Earlier status: forty-fourth pre-release
 
 On 2026-12-13: merged fork PRs 33, 34 and 35 (infy1995; required rgb for music
 effects, music style named from the lamp's report, H2800 styles over LAN with a
