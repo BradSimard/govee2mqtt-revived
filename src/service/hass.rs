@@ -1439,7 +1439,14 @@ async fn run_light_command(
     let is_light = device.device_type() == DeviceType::Light;
 
     if command.state == "OFF" {
-        if is_light {
+        // A group has a power switch of its own, and Govee takes no brightness
+        // below 1 for it
+        if device.is_group() {
+            state
+                .device_power_on(device, false)
+                .await
+                .context("mqtt_light_command: state.device_power_on")?;
+        } else if is_light {
             state
                 .device_light_power_on(device, false)
                 .await
@@ -1575,7 +1582,12 @@ async fn run_light_command(
         }
 
         if power_on {
-            if is_light {
+            if device.is_group() {
+                state
+                    .device_power_on(device, true)
+                    .await
+                    .context("mqtt_light_command: state.device_power_on")?;
+            } else if is_light {
                 state
                     .device_light_power_on(device, true)
                     .await
@@ -3676,5 +3688,75 @@ mod late_device_test {
         }
         // Once only
         assert!(state.unannounced_devices().await.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod group_command_test {
+    use super::*;
+    use crate::platform_api::test::{capture_server, live_path_guard, Captured};
+    use crate::platform_api::{from_json, GoveeApiClient, HttpDeviceInfo};
+
+    const GROUP: &str = "group-command-test";
+
+    async fn group_state(base_url: String) -> StateHandle {
+        let info: HttpDeviceInfo = from_json(
+            r#"{"sku":"GeneralGroup","device":"group-command-test","deviceName":"group",
+            "capabilities":[
+              {"type":"devices.capabilities.on_off","instance":"powerSwitch",
+               "parameters":{"dataType":"ENUM",
+                 "options":[{"name":"on","value":1},{"name":"off","value":0}]}},
+              {"type":"devices.capabilities.range","instance":"brightness",
+               "parameters":{"dataType":"INTEGER","range":{"min":1,"max":100,"precision":1}}},
+              {"type":"devices.capabilities.color_setting","instance":"colorRgb",
+               "parameters":{"dataType":"INTEGER","range":{"min":0,"max":16777215,"precision":1}}},
+              {"type":"devices.capabilities.color_setting","instance":"colorTemperature",
+               "parameters":{"dataType":"INTEGER","range":{"min":2700,"max":6500,"precision":1}}}
+            ]}"#,
+        )
+        .unwrap();
+        let state: StateHandle = std::sync::Arc::new(crate::service::state::State::new());
+        state
+            .set_platform_client(GoveeApiClient::new_for_test("test-key", base_url))
+            .await;
+        state
+            .device_mut("GeneralGroup", GROUP)
+            .await
+            .set_http_device_info(info);
+        state
+    }
+
+    /// The instance and value of each request since `from`
+    fn sent(captured: &Captured, from: usize) -> Vec<(String, i64)> {
+        captured.lock().unwrap()[from..]
+            .iter()
+            .map(|body| {
+                let cap = &body["payload"]["capability"];
+                (
+                    cap["instance"].as_str().unwrap_or_default().to_string(),
+                    cap["value"].as_i64().unwrap_or(-1),
+                )
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn a_group_is_switched_by_its_power_switch() {
+        let _serialized = live_path_guard();
+        let (base_url, captured) = capture_server();
+        let state = group_state(base_url).await;
+        let from = captured.lock().unwrap().len();
+
+        for payload in [r#"{"state":"OFF"}"#, r#"{"state":"ON"}"#] {
+            apply_light_command(payload, GROUP, &state).await.unwrap();
+        }
+
+        assert_eq!(
+            sent(&captured, from),
+            [
+                ("powerSwitch".to_string(), 0),
+                ("powerSwitch".to_string(), 1)
+            ]
+        );
     }
 }
