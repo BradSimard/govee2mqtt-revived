@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.14.1412
+
+- Same as 2026.12.14.1348, whose add-on image was not published
+
 ## 2026.12.14.1348
 
 - The add-on now comes from BradSimard/govee2mqtt-revived. Its image is `ghcr.io/bradsimard/govee2mqtt-revived`
