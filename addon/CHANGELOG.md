@@ -1,5 +1,11 @@
 # Changelog
 
+## Forty-ninth pre-release
+
+- H2800: a Music Sensitivity you set is no longer replaced by an older one every ten minutes, and a music effect no longer reappears on a light that is off
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Forty-eighth pre-release
 
 - H6054: colour and colour temperature now go over Govee's account connection, where they should apply (needs a Govee account login; not tried on an H6054)

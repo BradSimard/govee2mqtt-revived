@@ -37,7 +37,15 @@ enough.
 
 ---
 
-## Status: forty-eighth pre-release
+## Status: forty-ninth pre-release
+
+On 2026-12-14, after reading through the code added since the 44th: a stored
+music report is no longer applied again each time the device list is fetched,
+which put back an old Music Sensitivity. 734 tests.
+
+---
+
+## Earlier status: forty-eighth pre-release
 
 On 2026-12-14: gave the H6054 a quirk so that it is controlled over IoT
 (wez#403; asked about on the forum). Feature freeze for 1.0 from here.

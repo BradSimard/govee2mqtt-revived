@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): forty-eighth pre-release
+# Govee to MQTT (Revived): forty-ninth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,15 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the forty-eighth pre-release
+
+A fix only.
+
+* **Music Sensitivity no longer jumps back (H2800).** Every ten minutes the
+  bridge applied the light's last music report again. That could put an old
+  sensitivity back over one you had set since, and show the music effect again
+  on a light that had been switched off.
 
 ## New since the forty-seventh pre-release
 
