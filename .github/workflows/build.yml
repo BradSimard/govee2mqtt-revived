@@ -220,6 +220,9 @@ jobs:
           architectures: '["amd64", "aarch64"]'
           image-name: govee2mqtt-revived
           image-tags: ${{ github.ref_name }}
+          # The default, ghcr.io/<owner>, keeps the owner's capitals, which
+          # image references do not allow
+          registry-prefix: ghcr.io/bradsimard
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
 
   # Check that the add-on still builds, against the published standalone image
