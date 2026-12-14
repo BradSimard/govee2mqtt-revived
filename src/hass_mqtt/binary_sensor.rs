@@ -35,6 +35,67 @@ impl BinarySensorConfig {
     }
 }
 
+/// Wet or dry, from a leak sensor's probes. Govee only sends this as an
+/// event, so it stays unknown until the first one after the bridge starts.
+pub struct LeakSensor {
+    sensor: BinarySensorConfig,
+    device_id: String,
+    state: StateHandle,
+}
+
+impl LeakSensor {
+    pub fn new(device: &ServiceDevice, state: &StateHandle) -> Self {
+        let unique_id = format!("binary_sensor-{id}-leak", id = topic_safe_id(device));
+
+        Self {
+            sensor: BinarySensorConfig {
+                base: EntityConfig {
+                    availability_topic: availability_topic(),
+                    name: Some("Moisture".to_string()),
+                    entity_category: None,
+                    origin: Origin::default(),
+                    device: Device::for_device(device),
+                    unique_id: unique_id.clone(),
+                    device_class: Some("moisture"),
+                    icon: None,
+                },
+                state_topic: format!("gv2mqtt/binary_sensor/{unique_id}/state"),
+                payload_on: "ON",
+                payload_off: "OFF",
+            },
+            device_id: device.id.to_string(),
+            state: state.clone(),
+        }
+    }
+}
+
+#[async_trait]
+impl EntityInstance for LeakSensor {
+    async fn publish_config(&self, state: &StateHandle, client: &HassClient) -> anyhow::Result<()> {
+        self.sensor.publish(state, client).await
+    }
+
+    #[cfg(test)]
+    fn unique_id(&self) -> &str {
+        &self.sensor.base.unique_id
+    }
+
+    async fn notify_state(&self, client: &HassClient) -> anyhow::Result<()> {
+        let Some(device) = self.state.device_by_id(&self.device_id).await else {
+            log::warn!(
+                "Device {} not found in state, skipping notify",
+                self.device_id
+            );
+            return Ok(());
+        };
+
+        match device.water_detected {
+            Some(wet) => self.sensor.notify_state(client, wet).await,
+            None => Ok(()),
+        }
+    }
+}
+
 /// Turns on when an H717x kettle reports that it stopped heating
 /// because it ran out of water (boil-dry protection), and turns off
 /// again once the kettle reports that it is on or off its base.

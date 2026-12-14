@@ -125,12 +125,37 @@ fn event_presentation(instance: &str) -> (String, Option<&'static str>) {
 }
 
 /// Whether the event's options report the state of water probes
-fn reads_probes(cap: &DeviceCapability) -> bool {
+pub fn reads_probes(cap: &DeviceCapability) -> bool {
     cap.event_state
         .as_ref()
         .and_then(|state| state.get("options"))
         .and_then(JsonValue::as_array)
         .is_some_and(|options| options.iter().any(|o| o.get("probesState").is_some()))
+}
+
+/// Whether an event of a probe sensor reports water. The event may carry
+/// what the probes read; otherwise the listed option with its value does.
+/// `None` when neither says.
+pub fn water_detected<'a>(
+    cap: &'a DeviceCapability,
+    value: &JsonValue,
+    probes: Option<&'a JsonValue>,
+) -> Option<bool> {
+    let probes = probes.filter(|p| !p.is_null()).or_else(|| {
+        let wanted = value_key(value);
+        cap.event_state
+            .as_ref()?
+            .get("options")?
+            .as_array()?
+            .iter()
+            .find(|o| o.get("value").map(value_key).as_ref() == Some(&wanted))?
+            .get("probesState")
+    })?;
+    let readings = probes.as_object()?;
+    if readings.is_empty() {
+        return None;
+    }
+    Some(readings.values().any(|v| value_key(v) == "1"))
 }
 
 impl EventConfig {
@@ -216,6 +241,30 @@ mod test {
                 "eventState": {"options": [{"name": "Presence", "value": 1}]}
             }"#);
         assert!(!reads_probes(&presence));
+    }
+
+    #[test]
+    fn a_probe_event_says_whether_there_is_water() {
+        // As an H5059 describes it (fleshinachair/govee2mqtt-revived#45)
+        let leak = cap(r#"{
+                "type": "devices.capabilities.event",
+                "instance": "bodyAppearedEvent",
+                "eventState": {"options": [
+                    {"name": "LEAKED", "value": 1, "probesState": {"bot": 1, "top": 1}},
+                    {"name": "UN_LEAKED", "value": 2, "probesState": {"bot": 0, "top": 0}}
+                ]}
+            }"#);
+        let value = |v: u32| serde_json::json!(v);
+        assert_eq!(water_detected(&leak, &value(1), None), Some(true));
+        assert_eq!(water_detected(&leak, &value(2), None), Some(false));
+        assert_eq!(water_detected(&leak, &value(3), None), None);
+
+        // What the event itself reads wins: one wet probe is enough
+        let lower_only = serde_json::json!({"bot": 1, "top": 0});
+        assert_eq!(
+            water_detected(&leak, &value(2), Some(&lower_only)),
+            Some(true)
+        );
     }
 
     #[test]

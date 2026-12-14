@@ -16,7 +16,9 @@
 //! with exponential backoff, if the connection cannot be (re)established or
 //! is closed cleanly by the broker.
 
-use crate::hass_mqtt::event::{event_type_label, parse_event_capability, value_key};
+use crate::hass_mqtt::event::{
+    event_type_label, parse_event_capability, value_key, water_detected,
+};
 use crate::opt_env_var;
 use crate::platform_api::{from_json, DeviceCapabilityKind};
 use crate::service::device::Device;
@@ -159,6 +161,9 @@ struct PlatformEventState {
     value: JsonValue,
     #[serde(default)]
     message: Option<String>,
+    /// What a leak sensor's probes read, if the event says
+    #[serde(default, rename = "probesState")]
+    probes_state: Option<JsonValue>,
 }
 
 /// Start the supervised platform MQTT subscription as a background task.
@@ -381,13 +386,31 @@ async fn handle_platform_message(state: &StateHandle, payload: &[u8], cooldown: 
             continue;
         }
 
-        let info = device
+        let metadata = device
             .get_capability_by_instance(&cap.instance)
-            .filter(|c| c.kind == DeviceCapabilityKind::Event)
-            .and_then(parse_event_capability);
+            .filter(|c| c.kind == DeviceCapabilityKind::Event);
+        let info = metadata.and_then(parse_event_capability);
 
         let entries: Vec<PlatformEventState> =
             serde_json::from_value(cap.state.clone()).unwrap_or_default();
+
+        // A leak sensor's event also says whether it is wet. Keep that, so it
+        // can be shown as a state, whether or not Home Assistant is connected
+        let wet = metadata.and_then(|metadata| {
+            entries
+                .iter()
+                .filter_map(|e| water_detected(metadata, &e.value, e.probes_state.as_ref()))
+                .next_back()
+        });
+        if let Some(wet) = wet {
+            state
+                .device_mut(&device.sku, &device.id)
+                .await
+                .water_detected = Some(wet);
+            if let Err(err) = state.notify_of_state_change(&device.id).await {
+                log::error!("platform MQTT: failed to report water at {device}: {err:#}");
+            }
+        }
 
         match (&hass, &info) {
             (Some(hass), Some(info)) => {
@@ -483,6 +506,40 @@ async fn maybe_poll_device(state: &StateHandle, device: &Device, cooldown: &Poll
 #[cfg(test)]
 mod test {
     use super::*;
+
+    #[tokio::test]
+    async fn a_leak_event_is_kept_as_wet_or_dry() {
+        let info: crate::platform_api::HttpDeviceInfo = from_json(
+            r#"{"sku":"H5059","device":"03:50:40:BD","deviceName":"Leak Sensor",
+            "type":"devices.types.sensor","capabilities":[
+              {"type":"devices.capabilities.event","instance":"bodyAppearedEvent",
+               "eventState":{"options":[
+                 {"name":"LEAKED","value":1,"probesState":{"bot":1,"top":1}},
+                 {"name":"UN_LEAKED","value":2,"probesState":{"bot":0,"top":0}}]}}]}"#,
+        )
+        .unwrap();
+        let state: StateHandle = std::sync::Arc::new(crate::service::state::State::new());
+        state
+            .device_mut("H5059", "03:50:40:BD")
+            .await
+            .set_http_device_info(info);
+        let cooldown: PollCooldown = Default::default();
+
+        for (value, wet) in [(1, true), (2, false)] {
+            let payload = serde_json::json!({
+                "sku": "H5059",
+                "device": "03:50:40:BD",
+                "capabilities": [{
+                    "type": "devices.capabilities.event",
+                    "instance": "bodyAppearedEvent",
+                    "state": [{"name": "x", "value": value}]
+                }]
+            });
+            handle_platform_message(&state, payload.to_string().as_bytes(), &cooldown).await;
+            let device = state.device_by_id("03:50:40:BD").await.unwrap();
+            assert_eq!(device.water_detected, Some(wet));
+        }
+    }
 
     #[test]
     fn parse_ice_maker_out_of_water() {

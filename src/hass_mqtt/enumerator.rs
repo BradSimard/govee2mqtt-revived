@@ -1,8 +1,8 @@
 use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
-use crate::hass_mqtt::binary_sensor::{KettleOnBase, KettleOutOfWater};
+use crate::hass_mqtt::binary_sensor::{KettleOnBase, KettleOutOfWater, LeakSensor};
 use crate::hass_mqtt::button::ButtonConfig;
 use crate::hass_mqtt::climate::{TargetTemperatureEntity, AUTO_STOP_FIELD};
-use crate::hass_mqtt::event::EventConfig;
+use crate::hass_mqtt::event::{reads_probes, EventConfig};
 use crate::hass_mqtt::fan::Fan;
 use crate::hass_mqtt::humidifier::Humidifier;
 use crate::hass_mqtt::instance::EntityList;
@@ -348,6 +348,9 @@ pub async fn enumerate_entities_for_device(
                     // MQTT broker; see service::platform_mqtt.
                     if let Some(event) = EventConfig::new(d, cap) {
                         entities.add(event);
+                    }
+                    if reads_probes(cap) {
+                        entities.add(LeakSensor::new(d, state));
                     }
                 }
 

@@ -289,6 +289,8 @@ pub struct Device {
     pub target_humidity_percent: Option<u8>,
     pub humidifier_work_mode: Option<u8>,
     pub humidifier_param_by_mode: HashMap<u8, u8>,
+    /// What a leak sensor's last event said
+    pub water_detected: Option<bool>,
     pub kettle_base_status: Option<NotifyKettleBaseStatus>,
     /// When the kettle was last seen going from off its base to on it.
     /// Only known once that transition has been observed while running.
