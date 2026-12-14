@@ -124,6 +124,15 @@ fn event_presentation(instance: &str) -> (String, Option<&'static str>) {
     }
 }
 
+/// Whether the event's options report the state of water probes
+fn reads_probes(cap: &DeviceCapability) -> bool {
+    cap.event_state
+        .as_ref()
+        .and_then(|state| state.get("options"))
+        .and_then(JsonValue::as_array)
+        .is_some_and(|options| options.iter().any(|o| o.get("probesState").is_some()))
+}
+
 impl EventConfig {
     /// Create an event entity for the given event capability, if it has
     /// usable metadata. Returns `None` when no event types can be derived,
@@ -138,7 +147,12 @@ impl EventConfig {
             inst = topic_safe_string(&cap.instance)
         );
 
-        let (name, icon) = event_presentation(&cap.instance);
+        let (name, icon) = if reads_probes(cap) {
+            // Govee gives a leak sensor's event the presence sensor's name
+            ("Leak".to_string(), Some("mdi:water-alert-outline"))
+        } else {
+            event_presentation(&cap.instance)
+        };
 
         Some(Self {
             base: EntityConfig {
@@ -183,6 +197,25 @@ mod test {
 
     fn cap(json: &str) -> DeviceCapability {
         from_json(json).unwrap()
+    }
+
+    #[test]
+    fn an_event_with_probes_is_a_leak() {
+        let leak = cap(r#"{
+                "type": "devices.capabilities.event",
+                "instance": "bodyAppearedEvent",
+                "eventState": {"options": [
+                    {"name": "a", "value": 1, "probesState": {"top": 1, "bot": 1}}
+                ]}
+            }"#);
+        assert!(reads_probes(&leak));
+
+        let presence = cap(r#"{
+                "type": "devices.capabilities.event",
+                "instance": "bodyAppearedEvent",
+                "eventState": {"options": [{"name": "Presence", "value": 1}]}
+            }"#);
+        assert!(!reads_probes(&presence));
     }
 
     #[test]
