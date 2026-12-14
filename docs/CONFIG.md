@@ -327,7 +327,8 @@ stored value, putting the entity back to unknown and the next `Music:` effect
 back on the default. It is a button rather than something you write to the
 slider because Home Assistant reads a number's `payload_reset` on the state
 topic and never publishes it to the command topic, so a number entity on its own
-offers no way back to unknown.
+offers no way back to unknown. On a light that reports its sensitivity (the
+H2800), the entity fills in again the next time the light reports a music style.
 
 The Platform API also accepts one fixed music colour. Send it together with the
 effect through Home Assistant's normal light service:
