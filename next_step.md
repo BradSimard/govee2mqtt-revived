@@ -37,7 +37,15 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: fifty-fifth pre-release
+## Status: fifty-sixth pre-release
+
+On 2026-12-14: a group's light entity switches it off with the power switch
+(it sent brightness 0, which Govee raises to 1), and the bridge keeps the
+colour, white temperature, brightness and effect last asked of a group.
+
+---
+
+## Earlier status: fifty-fifth pre-release
 
 On 2026-12-14: groups take white temperature (Govee names the capability
 without the "K" there), devices nothing describes get no entities (revived#46),

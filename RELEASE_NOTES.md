@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fifty-fifth pre-release
+# Govee to MQTT (Revived): fifty-sixth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,20 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fifty-fifth pre-release
+
+Two fixes for Govee groups. **Take this one if you have a group.**
+
+* **Turning a group off in Home Assistant now turns it off.** It only dimmed the
+  lamps to 1%, while showing the group as off. Turning it on without a
+  brightness no longer sets it to full.
+* **Home Assistant remembers what you picked for a group**: colour, white
+  temperature, brightness and effect. It showed black at full brightness
+  whatever you had chosen.
+
+Govee reports nothing about a group, so this is what the bridge last asked for.
+A change made in the Govee app will not show. Not tried by us on a real group.
 
 ## New since the fifty-fourth pre-release
 

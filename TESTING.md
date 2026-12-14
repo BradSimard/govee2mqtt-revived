@@ -66,6 +66,13 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fifty-sixth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A Govee group | Turn it off in Home Assistant | Whether every lamp goes dark |
+| A Govee group | Pick a warm white and a brightness, then close and reopen the light | Whether they are still shown |
+
 New in the fifty-fifth pre-release:
 
 | You have | Try | Tell us |

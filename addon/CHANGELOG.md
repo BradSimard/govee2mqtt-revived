@@ -1,5 +1,12 @@
 # Changelog
 
+## Fifty-sixth pre-release
+
+- Turning a group off in Home Assistant turns it off (it only dimmed)
+- Home Assistant remembers a group's colour, white temperature, brightness and effect
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Fifty-fifth pre-release
 
 - Groups have white temperature
