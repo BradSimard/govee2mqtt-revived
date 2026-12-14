@@ -232,6 +232,18 @@ export class DeviceList extends LitElement {
     this._send(device_id, 'effect', `scene?name=${encodeURIComponent(name)}`);
   }
 
+  // White light at a colour temperature: warm on the left, cool on the right
+  _drag_white(e) {
+    this._hold(e.target.dataset.id, 'kelvin', Number(e.target.value), 30);
+  }
+
+  _set_white(e) {
+    const device_id = e.target.dataset.id;
+    const kelvin = Number(e.target.value);
+    this._hold(device_id, 'kelvin', kelvin);
+    this._send(device_id, 'kelvin', `colortemp/${kelvin}`);
+  }
+
   // While a colour is being picked, a refresh must leave it alone
   _drag_color(e) {
     this._hold(e.target.dataset.id, 'color', e.target.value, 300);
@@ -390,6 +402,30 @@ export class DeviceList extends LitElement {
       </select>`;
   }
 
+  _render_white(item) {
+    const range = item.color_temp_range;
+    if (!range || item.controllable === false || NO_COLOR.has(item.device_type)) {
+      return nothing;
+    }
+    const [min, max] = range;
+    // 0 while the light shows a colour: the slider then rests in the middle, faded
+    const kelvin = this._shown(item.id, 'kelvin', item.state?.kelvin ?? 0);
+
+    return html`
+      <input
+        class="form-range device-white ${kelvin ? '' : 'is-unused'}"
+        type="range"
+        min=${min}
+        max=${max}
+        step="100"
+        data-id=${item.id}
+        aria-label="White temperature for ${item.name}"
+        title=${kelvin ? `${kelvin} K` : 'White light, warm to cool'}
+        @input=${this._drag_white}
+        @change=${this._set_white}
+        .value=${live(String(kelvin || Math.round((min + max) / 200) * 100))}>`;
+  }
+
   _render_item = (item) => {
     const color_value = (item.state?.color.r << 16) | (item.state?.color.g << 8) | (item.state?.color.b);
     const rgb_hex = `#${color_value.toString(16).padStart(6, '0')}`;
@@ -450,6 +486,7 @@ export class DeviceList extends LitElement {
         <td>${item.sku}</td>
         <td>${power_switch}</td>
         <td>${color_picker}</td>
+        <td>${this._render_white(item)}</td>
         <td>${brightness}</td>
         <td>${unreachable ? nothing : this._render_effects(item)}</td>
         <td><tt>${item.id}</tt></td>
@@ -477,6 +514,7 @@ export class DeviceList extends LitElement {
                   <th scope="col">SKU</th>
                   <th scope="col">Power</th>
                   <th scope="col">Color</th>
+                  <th scope="col">White</th>
                   <th scope="col">Brightness</th>
                   <th scope="col">Effect</th>
                   <th scope="col">ID</th>

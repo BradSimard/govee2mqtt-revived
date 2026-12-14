@@ -57,6 +57,23 @@ body {
   width: 11rem;
 }
 
+/* The white temperature slider, shaded from warm to cool */
+.device-white {
+  width: 8rem;
+}
+
+.device-white::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, #ffae54, #fff1e4, #cfe0ff);
+}
+
+.device-white::-moz-range-track {
+  background: linear-gradient(to right, #ffae54, #fff1e4, #cfe0ff);
+}
+
+.device-white.is-unused {
+  opacity: 0.55;
+}
+
 /* Bootstrap keeps this row pale yellow in dark mode */
 [data-bs-theme="dark"] .table-warning {
   --bs-table-color: var(--bs-warning-text-emphasis);

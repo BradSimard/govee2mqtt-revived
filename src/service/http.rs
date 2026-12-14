@@ -95,6 +95,9 @@ async fn list_devices(State(state): State<StateHandle>) -> Result<Response, Resp
         pub api_available: bool,
         pub lan_active: bool,
         pub cloud_online: Option<bool>,
+        /// The lowest and highest white colour temperature, in kelvin, where
+        /// the light has one to set
+        pub color_temp_range: Option<(u32, u32)>,
         /// False for a Bluetooth-only device, which this bridge cannot reach
         pub controllable: bool,
         /// A group made in the Govee app, for which Govee reports no status
@@ -120,6 +123,7 @@ async fn list_devices(State(state): State<StateHandle>) -> Result<Response, Resp
                 api_available,
                 lan_active: ip.is_some(),
                 cloud_online,
+                color_temp_range: d.get_color_temperature_range(),
                 controllable: d.is_controllable(),
                 group: d.is_group(),
                 sku: d.sku,
