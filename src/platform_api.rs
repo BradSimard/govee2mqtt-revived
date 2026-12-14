@@ -660,7 +660,7 @@ impl GoveeApiClient {
         kelvin: u32,
     ) -> anyhow::Result<ControlDeviceResponseCapability> {
         let cap = device
-            .capability_by_instance("colorTemperatureK")
+            .color_temperature_capability()
             .ok_or_else(|| anyhow::anyhow!("device has no colorTemperatureK"))?;
         let value = match &cap.parameters {
             Some(DeviceParameters::Integer {
@@ -1026,8 +1026,15 @@ impl HttpDeviceInfo {
         }
     }
 
+    /// The white temperature capability. A group lists it without the "K"
+    /// that a single light has.
+    pub fn color_temperature_capability(&self) -> Option<&DeviceCapability> {
+        self.capability_by_instance("colorTemperatureK")
+            .or_else(|| self.capability_by_instance("colorTemperature"))
+    }
+
     pub fn get_color_temperature_range(&self) -> Option<(u32, u32)> {
-        let cap = self.capability_by_instance("colorTemperatureK")?;
+        let cap = self.color_temperature_capability()?;
 
         match cap.parameters {
             Some(DeviceParameters::Integer {
@@ -2328,6 +2335,35 @@ pub(crate) mod test {
                 (format!("http://{addr}"), captured)
             })
             .clone()
+    }
+
+    #[tokio::test]
+    async fn a_group_takes_white_temperature_by_its_own_name() {
+        let _serialized = live_path_guard();
+        let (base_url, captured) = capture_server();
+        let group: HttpDeviceInfo = from_json(
+            r#"{"sku":"GeneralGroup","device":"8418332","deviceName":"group",
+                "capabilities":[{"type":"devices.capabilities.color_setting",
+                "instance":"colorTemperature","parameters":{"dataType":"INTEGER",
+                "range":{"min":2700,"max":6500,"precision":1}}}]}"#,
+        )
+        .unwrap();
+
+        let mut device = crate::service::device::Device::new("GeneralGroup", "8418332");
+        device.set_http_device_info(group.clone());
+        assert_eq!(device.get_color_temperature_range(), Some((2700, 6500)));
+
+        GoveeApiClient::new_for_test("test-key", base_url)
+            .set_color_temperature(&group, 9000)
+            .await
+            .unwrap();
+
+        let sent = captured.lock().unwrap().last().cloned().unwrap();
+        assert_eq!(
+            sent["payload"]["capability"]["instance"],
+            "colorTemperature"
+        );
+        assert_eq!(sent["payload"]["capability"]["value"], 6500);
     }
 
     pub(crate) fn music_device() -> HttpDeviceInfo {
