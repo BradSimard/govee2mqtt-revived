@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): forty-ninth pre-release
+# Govee to MQTT (Revived): fiftieth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,16 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the forty-ninth pre-release
+
+A fix only.
+
+* **An incomplete message from Govee's cloud no longer brings back old
+  readings.** A message carrying only a light's mode made the bridge treat older
+  power and colour readings as current, or report a light as off when it knew
+  nothing yet. Pointed out by florianhorner
+  (florianhorner/govee2mqtt-extended#79). Not seen on a real light.
 
 ## New since the forty-eighth pre-release
 

@@ -37,7 +37,14 @@ enough.
 
 ---
 
-## Status: forty-ninth pre-release
+## Status: fiftieth pre-release
+
+On 2026-12-14: an IoT status with only a mode no longer makes the cached power
+and colour current (florianhorner/govee2mqtt-extended#79). 737 tests.
+
+---
+
+## Earlier status: forty-ninth pre-release
 
 On 2026-12-14, after reading through the code added since the 44th: a stored
 music report is no longer applied again each time the device list is fetched,

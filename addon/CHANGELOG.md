@@ -1,5 +1,11 @@
 # Changelog
 
+## Fiftieth pre-release
+
+- An incomplete status message from Govee's cloud no longer brings back an old power or colour reading (needs a Govee account login to apply)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Forty-ninth pre-release
 
 - H2800: a Music Sensitivity you set is no longer replaced by an older one every ten minutes, and a music effect no longer reappears on a light that is off

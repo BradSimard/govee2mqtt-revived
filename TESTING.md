@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the fiftieth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| Any light and a Govee account login | Change its power and colour from Home Assistant and from the Govee app, as you normally would | Whether Home Assistant ever jumps back to an earlier power state or colour |
+
 New in the forty-ninth pre-release:
 
 | You have | Try | Tell us |
