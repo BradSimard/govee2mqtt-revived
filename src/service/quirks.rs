@@ -590,6 +590,27 @@ fn load_quirks() -> HashMap<String, Quirk> {
             .with_brightness(),
         Quirk::space_heater("H7135")
             .with_platform_temperature_sensor_units(TemperatureUnits::Fahrenheit),
+        // GoveeLife Smart Rice Cooker Pro. Only the undocumented account
+        // API returns this device; Govee's documented Platform API does
+        // not list H7180, so there is no capability metadata to map
+        // controls from. Registering its identity stops the "Unknown
+        // device type. Cannot map to Home Assistant." warning and the
+        // default-to-Light fallback; `DeviceType::Other` also opts it out
+        // of Platform API polling, which cannot work for this device.
+        // No write controls are declared: the command direction has
+        // never been captured. Read-only program/set-temperature
+        // sensors are decoded from the device's account-topic reports
+        // (see the rice cooker codecs in ble.rs). `iot_api_supported`
+        // stays false: several report families are still undecoded,
+        // and passive ingestion works without the flag.
+        // Evidence: <https://github.com/wez/govee2mqtt/issues/173>, and
+        // the captured account API entry in
+        // <https://github.com/homebridge-plugins/homebridge-govee/issues/684>.
+        Quirk::device(
+            "H7180",
+            DeviceType::Other("devices.types.rice_cooker".to_string()),
+            "mdi:rice",
+        ),
         // <https://github.com/wez/govee2mqtt/issues/343>
         Quirk::ice_maker("H7172").with_iot_api_support(false),
         Quirk::thermometer("H5051")
@@ -1046,6 +1067,30 @@ mod test {
         assert_eq!(quirk.default_segment_count, Some(16));
         assert!(quirk.zone_toggles);
         assert!(quirk.hardware_settings);
+    }
+
+    /// <https://github.com/wez/govee2mqtt/issues/173>: the H7180 is
+    /// account-API-only, so its quirk must claim nothing beyond its
+    /// identity. Every capability assertion here is deliberate: there
+    /// is no public evidence for any control, and a `true` sneaking in
+    /// would fabricate one.
+    #[test]
+    fn h7180_is_a_recognized_rice_cooker_with_no_fabricated_controls() {
+        let Some(quirk) = resolve_quirk("H7180") else {
+            panic!("H7180 quirk must be registered");
+        };
+
+        assert_eq!(
+            quirk.device_type,
+            DeviceType::Other("devices.types.rice_cooker".to_string())
+        );
+        assert!(!quirk.supports_rgb);
+        assert!(!quirk.supports_brightness);
+        assert!(quirk.color_temp_range.is_none());
+        assert!(!quirk.lan_api_capable);
+        assert!(!quirk.ble_only);
+        assert!(!quirk.iot_api_supported);
+        assert!(quirk.show_as_preset_buttons.is_none());
     }
 
     #[test]

@@ -1,8 +1,8 @@
 use crate::ble::{
     ButtonIndicatorConfig, H2800RadarConfig, LightModeReport, NotifyElementState,
     NotifyEnergyMonitoring, NotifyHumidifierNightlightParams, NotifyKettleBaseStatus,
-    NotifyKettleHeatingState, NotifyKettleKeepWarm, NotifySegmentColors, NotifyZoneState,
-    SegmentColor, ZoneToggle,
+    NotifyKettleHeatingState, NotifyKettleKeepWarm, NotifyRiceCookerProgramParams,
+    NotifySegmentColors, NotifyZoneState, SegmentColor, ZoneToggle,
 };
 use crate::commands::serve::POLL_INTERVAL;
 use crate::lan_api::{DeviceColor, DeviceStatus as LanDeviceStatus, LanDevice};
@@ -286,6 +286,13 @@ pub struct Device {
     pub energy_counter_restored: bool,
     pub last_energy_monitoring_poll: Option<DateTime<Utc>>,
     pub last_pt_real_status_poll: Option<DateTime<Utc>>,
+
+    /// Rice cooker (H7180) state decoded from its account-topic
+    /// multiSync reports; see the rice cooker codecs in ble.rs.
+    /// `rice_cooker_program` is `Some(0)` in standby.
+    pub rice_cooker_program: Option<u8>,
+    pub rice_cooker_phase: Option<u8>,
+    pub rice_cooker_params: Option<NotifyRiceCookerProgramParams>,
 
     pub last_polled: Option<DateTime<Utc>>,
 
@@ -1011,6 +1018,24 @@ impl Device {
         self.energy_monitoring
             .take_if(|(updated, _)| Utc::now() - *updated > ENERGY_MONITORING_POLL_INTERVAL * 5)
             .is_some()
+    }
+
+    pub fn set_rice_cooker_program(&mut self, program: u8) {
+        if self.rice_cooker_program != Some(program) {
+            // A program change invalidates the phase until the next
+            // AA 19 report for the new program arrives.
+            self.rice_cooker_phase = None;
+        }
+        self.rice_cooker_program.replace(program);
+    }
+
+    pub fn set_rice_cooker_program_phase(&mut self, program: u8, phase: u8) {
+        self.rice_cooker_program.replace(program);
+        self.rice_cooker_phase.replace(phase);
+    }
+
+    pub fn set_rice_cooker_params(&mut self, params: NotifyRiceCookerProgramParams) {
+        self.rice_cooker_params.replace(params);
     }
 
     pub fn set_humidifier_work_mode_and_param(&mut self, mode: u8, param: u8) {
