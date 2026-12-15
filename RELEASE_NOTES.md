@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): sixtieth pre-release
+# Govee to MQTT (Revived): sixty-first pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,19 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the sixtieth pre-release
+
+* **H6052 lamps without LAN control work again.** The fork had switched on AWS
+  IoT control for the H6052. On two lamps with no LAN Control switch, Govee
+  accepted the commands over IoT and the lamps ignored them, so the Platform
+  API was never tried. IoT control is now off for this model: LAN is still used
+  first, then the Platform API, which needs an API key. Found and fixed by
+  LiveForToday (#48), who checked on/off on both lamps; brightness and colour
+  were not tried. An H6052 with neither a LAN switch nor an API key has no way
+  to be controlled.
+
+**Not yet tried with this code.** Other models are unaffected.
 
 ## New since the fifty-ninth pre-release
 

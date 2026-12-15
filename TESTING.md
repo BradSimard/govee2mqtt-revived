@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the sixty-first pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| An H6052 lamp, with or without a LAN Control switch | Switch it on and off, then change brightness and colour, from Home Assistant | Whether the lamp follows each command, and whether Home Assistant shows the change |
+
 New in the sixtieth pre-release:
 
 | You have | Try | Tell us |

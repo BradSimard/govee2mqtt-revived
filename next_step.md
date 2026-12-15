@@ -37,7 +37,16 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: sixtieth pre-release
+## Status: sixty-first pre-release
+
+On 2026-12-15: IoT control is off for the H6052 (fork #48, LiveForToday; the
+entry was ours, from 92b4ee7). Waiting for reports on brightness and colour.
+Issue 45: the leak sensor's events reach the bridge; waiting to hear what
+Moisture shows.
+
+---
+
+## Earlier status: sixtieth pre-release
 
 On 2026-12-15: a fade carries on when a lamp does not confirm a step in time
 (revived#44, kaisengit's slow H16B0). Waiting for kaisengit to try it, and to

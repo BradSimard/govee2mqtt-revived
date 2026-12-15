@@ -1,5 +1,11 @@
 # Changelog
 
+## Sixty-first pre-release
+
+- H6052: control it over the Platform API when it has no LAN, instead of AWS IoT, which it ignores
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Sixtieth pre-release
 
 - A fade carries on when a lamp is slow to confirm a step
