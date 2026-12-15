@@ -37,7 +37,18 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: sixty-first pre-release
+## Status: sixty-second pre-release
+
+On 2026-12-15: H60B0 part lights follow a whole-lamp white; shared segment-frame
+code from infy1995 (fork #49). kaisengit tested the 60th on all three lamps:
+parts, Effect Speed and group on/off work. Open: the H60B0 "two lights at a
+time, the one on longest goes off" rule, waiting for kaisengit to confirm; fork
+#50 (scene type framing, infy1995) held for when a model needs it; issue 45
+waiting for the raw leak event.
+
+---
+
+## Earlier status: sixty-first pre-release
 
 On 2026-12-15: IoT control is off for the H6052 (fork #48, LiveForToday; the
 entry was ours, from 92b4ee7). Waiting for reports on brightness and colour.

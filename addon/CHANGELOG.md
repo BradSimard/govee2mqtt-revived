@@ -1,5 +1,12 @@
 # Changelog
 
+## Sixty-second pre-release
+
+- H60B0 part lights follow a white for the whole lamp; FAQ notes on the H60B0 and H16B0 parts
+- Shared code for the segment frames and the Govee whites (no change to what lamps receive)
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Sixty-first pre-release
 
 - H6052: control it over the Platform API when it has no LAN, instead of AWS IoT, which it ignores

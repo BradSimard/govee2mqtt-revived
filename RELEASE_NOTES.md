@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): sixty-first pre-release
+# Govee to MQTT (Revived): sixty-second pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,25 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the sixty-first pre-release
+
+* **The H60B0's part lights follow a white for the whole lamp.** Setting a
+  white on the whole lamp lights its Lower Light alone; the part lights now show
+  that, where they kept showing what was last asked of them. The
+  [FAQ](docs/FAQ.md#can-i-control-the-separate-lights-of-my-lamp-experimental)
+  also now says that the H60B0 does not light all three of its lights at once,
+  and that the H16B0's Bar takes the Upper Ring's colour while the lamp's
+  Gradient setting is on. From kaisengit's test on their own lamps (#44), who
+  also found that the part lights, Effect Speed and group on/off work on the
+  H60B0, H16B0 and H7025.
+* **Inside, no change for a lamp:** the code that builds the segment and group
+  frames and the Govee white table is now shared by the H706 family, the H2800
+  and the part lights. Every frame is pinned by a test to the bytes sent before,
+  and infy1995 ran every control of an H2800 with it (#49).
+
+**Not yet tried with this code** on the H60B0 itself. Other models are
+unaffected.
 
 ## New since the sixtieth pre-release
 
