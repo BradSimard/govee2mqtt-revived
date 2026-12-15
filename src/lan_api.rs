@@ -675,6 +675,7 @@ pub fn scene_effect_packets(sku: &str, effect: &LightEffectEntry) -> anyhow::Res
         effect.scene_code,
         effect.scence_param.clone(),
         sku.to_string(),
+        Some(effect.scene_type),
     );
     Ok(Base64HexBytes::encode_for_sku("Generic:Light", &command)?.base64())
 }

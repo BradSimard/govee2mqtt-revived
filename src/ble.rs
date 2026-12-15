@@ -844,12 +844,38 @@ const SCENE_PREFIX_RULES: &[ScenePrefixRules] = &[
     },
 ];
 
+/// The `sceneType` of a scene library entry whose parameters all start with
+/// 0x0a (or with `51 <length, 2 bytes>` and then 0x0a). Seen on the H2800,
+/// H607C, H16B0, H610A, H6079 and H60B0 libraries, and the rules above for
+/// those models all send 0x0a parameters unchanged (after the H60B0 header).
+const SCENE_TYPE_6: u32 = 6;
+
+/// Used for a model with no entry above whose scene says it is `sceneType` 6:
+/// the form the H607C and H60B0 rules share, so a new model of this kind
+/// needs no entry of its own.
+const SCENE_TYPE_6_RULES: ScenePrefixRules = ScenePrefixRules {
+    skus: &[],
+    line_prefix: 0xa3,
+    header: Some((0x51, 3)),
+    prefixes: &[(&[0x0a], &[0x0a]), (&[], &[0x02])],
+};
+
 impl ScenePrefixRules {
-    fn for_sku(sku: &str) -> &'static ScenePrefixRules {
+    /// The rule of the model if it has one, else the one for the scene's
+    /// `sceneType` if it has one, else the generic rule.
+    fn for_scene(sku: &str, scene_type: Option<u32>) -> &'static ScenePrefixRules {
         SCENE_PREFIX_RULES
             .iter()
             .find(|rules| rules.skus.contains(&sku))
-            .unwrap_or(&GENERIC_SCENE_RULES)
+            .unwrap_or(match scene_type {
+                Some(SCENE_TYPE_6) => &SCENE_TYPE_6_RULES,
+                _ => &GENERIC_SCENE_RULES,
+            })
+    }
+
+    #[cfg(test)]
+    fn for_sku(sku: &str) -> &'static ScenePrefixRules {
+        Self::for_scene(sku, None)
     }
 
     /// Strip the model's expected prefix and substitute the replacement.
@@ -955,14 +981,18 @@ pub struct SetSceneCode {
     code: u16,
     scence_param: String,
     sku: String,
+    /// The `sceneType` of the library entry, where the caller has it. It picks
+    /// the framing for a model that has no rule of its own.
+    scene_type: Option<u32>,
 }
 
 impl SetSceneCode {
-    pub fn new(code: u16, scence_param: String, sku: String) -> Self {
+    pub fn new(code: u16, scence_param: String, sku: String, scene_type: Option<u32>) -> Self {
         Self {
             code,
             scence_param,
             sku,
+            scene_type,
         }
     }
 
@@ -981,7 +1011,7 @@ impl SetSceneCode {
             return Ok(select_scene);
         }
 
-        let rules = ScenePrefixRules::for_sku(&self.sku);
+        let rules = ScenePrefixRules::for_scene(&self.sku, self.scene_type);
         let bytes = rules.apply(bytes);
 
         let mut data = vec![rules.line_prefix, 0x00, 0x01, 0x00 /* line count */];
@@ -2638,6 +2668,7 @@ mod test {
             AURORA_SCENE_CODE,
             AURORA_SCENCE_PARAM.to_string(),
             "H6022".to_string(),
+            None,
         );
 
         k9::snapshot!(
@@ -2708,7 +2739,7 @@ a3 ff 00 01 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 5d
     #[test]
     fn an_h60b0_scene_without_parameters_is_selected_by_its_code_alone() {
         let frames = |sku: &str| {
-            SetSceneCode::new(10, String::new(), sku.to_string())
+            SetSceneCode::new(10, String::new(), sku.to_string(), None)
                 .encode()
                 .unwrap()
         };
@@ -2736,7 +2767,12 @@ a3 ff 00 01 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 5d
     /// The whole upload for a scene with parameters `params`, one hex line
     /// per 20-byte frame.
     fn pinned_frames(sku: &str, params: &[u8]) -> Vec<String> {
-        let command = SetSceneCode::new(10, data_encoding::BASE64.encode(params), sku.to_string());
+        let command = SetSceneCode::new(
+            10,
+            data_encoding::BASE64.encode(params),
+            sku.to_string(),
+            None,
+        );
         scene_hex(&command).lines().map(str::to_string).collect()
     }
 
@@ -2813,6 +2849,57 @@ a3 ff 00 01 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 5d
             );
         }
     }
+    fn typed_frames(sku: &str, params: &[u8], scene_type: Option<u32>) -> Vec<String> {
+        let command = SetSceneCode::new(
+            10,
+            data_encoding::BASE64.encode(params),
+            sku.to_string(),
+            scene_type,
+        );
+        scene_hex(&command).lines().map(str::to_string).collect()
+    }
+
+    #[test]
+    fn an_unlisted_model_with_type_6_scenes_is_framed_like_the_h2800() {
+        let params = [0x0a, 0x04, 0x27, 0x00];
+        assert_eq!(
+            typed_frames("H9999", &params, Some(6)),
+            typed_frames("H2800", &params, None)
+        );
+        // No parameters: the generic form, as for the listed models
+        assert_eq!(
+            typed_frames("H9999", &[], Some(6)),
+            typed_frames("H2800", &[], None)
+        );
+    }
+
+    #[test]
+    fn an_unlisted_model_with_a_wrapped_type_6_scene_is_framed_like_the_h60b0() {
+        let params = [0x51, 0x00, 0x06, 0x0a, 0x04, 0x27, 0x00];
+        assert_eq!(
+            typed_frames("H9999", &params, Some(6)),
+            typed_frames("H60B0", &params, None)
+        );
+    }
+
+    #[test]
+    fn an_unlisted_model_keeps_the_generic_frames_for_other_scene_types() {
+        for params in [&[0x0a, 0x04, 0x27, 0x00][..], &[0x01, 0x02, 0x03][..]] {
+            let generic = typed_frames("H9999", params, None);
+            assert_eq!(typed_frames("H9999", params, Some(2)), generic);
+            assert_eq!(typed_frames("H9999", params, Some(4)), generic);
+        }
+    }
+
+    #[test]
+    fn a_listed_model_ignores_the_scene_type() {
+        let params = [0x41, 0x00, 0xff, 0x00, 0x64];
+        assert_eq!(
+            typed_frames("H6022", &params, Some(6)),
+            typed_frames("H6022", &params, None)
+        );
+    }
+
     fn decode_base64(sku: &str, b64: &str) -> GoveeBlePacket {
         let bytes = data_encoding::BASE64.decode(b64.as_bytes()).unwrap();
         MGR.decode_for_sku(sku, &bytes)
@@ -3052,6 +3139,7 @@ a3 ff 00 01 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 5d
             FOREST_SCENE_CODE,
             FOREST_SCENCE_PARAM.to_string(),
             "H6199".to_string(),
+            None,
         );
 
         let padded = command.encode().unwrap();

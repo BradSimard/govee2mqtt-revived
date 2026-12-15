@@ -126,6 +126,7 @@ impl LanControlCommand {
                                         effect.scene_code,
                                         effect.scence_param,
                                         device.sku.clone(),
+                                        Some(effect.scene_type),
                                     ),
                                 );
                                 break;
