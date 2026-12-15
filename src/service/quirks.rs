@@ -744,7 +744,10 @@ fn load_quirks() -> HashMap<String, Quirk> {
         // A narrower colour range is given where those logs showed the Platform
         // API reporting it, so that LAN-only setups do not exceed it.
         Quirk::lan_api_capable_light("H6038", WALL_SCONCE).with_color_temp_range(2700, 6500),
-        Quirk::lan_api_capable_light("H6052", DESK),
+        // One owner's two lamps have no LAN Control switch and ignore commands over
+        // AWS IoT. The publish still succeeds, so the Platform API was never
+        // tried. LAN is still used first where the lamp has it.
+        Quirk::lan_api_capable_light("H6052", DESK).with_iot_api_support(false),
         Quirk::lan_api_capable_light("H6063", WALL_SCONCE),
         Quirk::lan_api_capable_light("H6079", FLOOR_LAMP),
         // See H60B0: same power-on behaviour (revived#11)
@@ -1096,6 +1099,16 @@ mod test {
         assert!(!quirk.ble_only);
         assert!(!quirk.iot_api_supported);
         assert!(quirk.show_as_preset_buttons.is_none());
+    }
+
+    #[test]
+    fn h6052_is_controlled_over_lan_or_the_platform_api_but_not_iot() {
+        let quirk = resolve_quirk("H6052").expect("H6052 quirk");
+        assert_eq!(quirk.device_type, DeviceType::Light);
+        assert!(quirk.lan_api_capable);
+        assert!(!quirk.iot_api_supported);
+        // The fallback when there is no LAN
+        assert!(!quirk.avoid_platform_api);
     }
 
     #[test]
