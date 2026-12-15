@@ -532,6 +532,58 @@ mod tests {
         assert_eq!(send("H7025", "bulb1", white), ["3305150264010000"]);
     }
 
+    /// The exact `33 05 15` packets of every segment part of every model
+    #[test]
+    fn segment_part_packets_are_pinned() {
+        // (sku, slug, little-endian mask)
+        let mut table: Vec<(&str, String, [u8; 3])> = vec![
+            ("H16B0", "bar".into(), [0xff, 0x00, 0x00]),
+            ("H16B0", "upper".into(), [0x00, 0x0f, 0x00]),
+            ("H16B0", "lower".into(), [0x00, 0xf0, 0x01]),
+        ];
+        for n in 1u32..=15 {
+            let [m0, m1, m2, _] = (1u32 << (n - 1)).to_le_bytes();
+            table.push(("H7025", format!("bulb{n}"), [m0, m1, m2]));
+        }
+        for (sku, slug, [m0, m1, m2]) in table {
+            let part = part(sku, &slug).unwrap();
+            assert_eq!(
+                part.brightness_packet(55),
+                vec![0x33, 0x05, 0x15, 0x02, 55, m0, m1, m2],
+                "{sku} {slug}"
+            );
+            assert_eq!(
+                part.brightness_packet(200),
+                vec![0x33, 0x05, 0x15, 0x02, 100, m0, m1, m2],
+                "{sku} {slug}"
+            );
+            assert_eq!(
+                part.colour_packet((1, 2, 3)),
+                Some(vec![
+                    0x33, 0x05, 0x15, 0x01, 1, 2, 3, 0, 0, 0, 0, 0, m0, m1, m2
+                ]),
+                "{sku} {slug}"
+            );
+            if sku == "H7025" {
+                assert_eq!(part.white_packet(4000), None, "{sku} {slug}");
+                continue;
+            }
+            for (kelvin, high, low, g, b) in [
+                (2700, 0x0a, 0x8c, 0xae, 0x54),
+                (4000, 0x0f, 0xa0, 0xd5, 0xa1),
+                (6500, 0x19, 0x64, 0xf9, 0xfb),
+            ] {
+                assert_eq!(
+                    part.white_packet(kelvin),
+                    Some(vec![
+                        0x33, 0x05, 0x15, 0x01, 0xff, 0xff, 0xff, high, low, 0xff, g, b, m0, m1, m2
+                    ]),
+                    "{sku} {slug} {kelvin}"
+                );
+            }
+        }
+    }
+
     /// Switching the upper ring switches the lower one too
     #[test]
     fn a_part_taken_along_is_put_back() {

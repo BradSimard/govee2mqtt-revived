@@ -4071,6 +4071,63 @@ a3 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 5c
         );
     }
 
+    /// The full 20 bytes of the `33 05 15` frames, pinned before the encoders
+    /// were shared: the prefix, zero padding, then the XOR of the first 19.
+    #[test]
+    fn segment_and_group_frames_are_pinned() {
+        fn full(prefix: &[u8]) -> Vec<u8> {
+            let mut frame = prefix.to_vec();
+            frame.resize(19, 0);
+            let checksum = frame.iter().fold(0u8, |acc, b| acc ^ b);
+            frame.push(checksum);
+            frame
+        }
+        let bytes = |frame: anyhow::Result<Base64HexBytes>| frame.unwrap().0 .0;
+
+        assert_eq!(
+            bytes(encode_segment_rgb(
+                SegmentRgbLayout::Rgbic,
+                &[0, 9],
+                0x12,
+                0x34,
+                0x56
+            )),
+            full(&[0x33, 0x05, 0x15, 0x01, 0x12, 0x34, 0x56, 0, 0, 0, 0, 0, 0x01, 0x02])
+        );
+        assert_eq!(
+            bytes(encode_segment_brightness(&[1, 15], 37)),
+            full(&[0x33, 0x05, 0x15, 0x02, 37, 0x02, 0x80])
+        );
+        assert_eq!(
+            bytes(encode_segment_brightness(&[0], 250)),
+            full(&[0x33, 0x05, 0x15, 0x02, 100, 0x01, 0x00])
+        );
+        assert_eq!(
+            bytes(encode_group_rgb(&[0, 17], 1, 2, 3)),
+            full(&[0x33, 0x05, 0x15, 0x01, 1, 2, 3, 0, 0, 0, 0, 0, 0x01, 0x00, 0x02, 0x00])
+        );
+        assert_eq!(
+            bytes(encode_group_brightness(&[16], 20)),
+            full(&[0x33, 0x05, 0x15, 0x02, 20, 0x00, 0x00, 0x01])
+        );
+        assert_eq!(
+            bytes(encode_group_brightness(&[16], 150)),
+            full(&[0x33, 0x05, 0x15, 0x02, 100, 0x00, 0x00, 0x01])
+        );
+        assert_eq!(
+            bytes(encode_group_white(&[16], 2700)),
+            full(&[
+                0x33, 0x05, 0x15, 0x01, 0, 0, 0, 0x0a, 0x8c, 0xff, 0xa3, 0x41, 0x00, 0x00, 0x01
+            ])
+        );
+        assert_eq!(
+            bytes(encode_group_white(&[0, 5], 6500)),
+            full(&[
+                0x33, 0x05, 0x15, 0x01, 0, 0, 0, 0x19, 0x64, 0xff, 0xf9, 0xfb, 0x21, 0x00, 0x00
+            ])
+        );
+    }
+
     /// Every fixture below is a verbatim frame from the 2026-09-01
     /// H7180 account-topic capture; nothing is
     /// synthesized. Comments give the burst context.
