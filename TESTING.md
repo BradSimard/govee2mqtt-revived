@@ -71,7 +71,7 @@ New in the sixty-second pre-release:
 | You have | Try | Tell us |
 |---|---|---|
 | An H60B0 with its part lights enabled | Set a white (colour temperature) on the whole lamp | Whether the Lower Light shows on and the Ripple and Side lights show off, as the lamp does |
-| An H706 strip or an H2800 | Set colour, brightness and white on a group or zone | Whether anything differs from before; nothing should |
+| An H706 strip or an H2800 | Set colour, brightness and white on a group or zone, and play a few scenes | Whether anything differs from before; nothing should |
 
 New in the sixty-first pre-release:
 

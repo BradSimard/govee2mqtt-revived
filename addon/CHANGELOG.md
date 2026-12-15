@@ -4,6 +4,7 @@
 
 - H60B0 part lights follow a white for the whole lamp; FAQ notes on the H60B0 and H16B0 parts
 - Shared code for the segment frames and the Govee whites (no change to what lamps receive)
+- Scenes of a model without its own rule are framed by the scene's type when it is the type six
 
 Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
 

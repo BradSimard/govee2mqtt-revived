@@ -46,6 +46,14 @@ References such as `wez#739` are issues and pull requests in
   and the part lights. Every frame is pinned by a test to the bytes sent before,
   and infy1995 ran every control of an H2800 with it (#49).
 
+* **Scenes of a model we have no rule for.** A scene sent over the LAN is framed
+  by a per-model rule. A model without one now has its scenes framed by the
+  scene's own type when that type is the one the H2800, H607C, H16B0, H610A,
+  H6079 and H60B0 share; any other scene is framed as before. No model with a
+  rule of its own changes, and no model we know of is affected today; it
+  prepares for new models. infy1995 checked it on an H2800 with six scenes
+  (#50).
+
 **Not yet tried with this code** on the H60B0 itself. Other models are
 unaffected.
 
