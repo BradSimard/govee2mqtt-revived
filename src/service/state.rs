@@ -847,9 +847,18 @@ impl State {
             lan_dev.send_color_temperature_kelvin(kelvin).await?;
             // Clear before polling: poll_lan_api emits the state notification, so the
             // scene must already be cleared or HA briefly sees the new color + old scene.
-            self.device_mut(&device.sku, &device.id)
-                .await
-                .set_active_scene(None);
+            {
+                let mut canonical = self.device_mut(&device.sku, &device.id).await;
+                canonical.set_active_scene(None);
+                // The same goes for the part lights of a lamp that has them
+                let parts =
+                    crate::lamp_parts::after_whole_lamp_white(&device.sku, kelvin, |slug| {
+                        canonical.lamp_part_state(slug)
+                    });
+                for (slug, part_state) in parts {
+                    canonical.set_lamp_part_state(slug, part_state);
+                }
+            }
             let sent = Instant::now();
             self.poll_lan_api(lan_dev, |status| {
                 reads_back(status.color_temperature_kelvin, kelvin, 100, sent.elapsed())

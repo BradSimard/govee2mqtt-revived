@@ -409,6 +409,33 @@ pub fn plan(
     plan
 }
 
+/// What the parts are after a white is sent to the whole lamp. An H60B0 then
+/// shows its lower light alone, as kaisengit saw on their lamp (revived#44).
+/// Other models are not known to change, so give no changes.
+pub fn after_whole_lamp_white(
+    sku: &str,
+    kelvin: u32,
+    known: impl Fn(&str) -> Option<PartState>,
+) -> Vec<(&'static str, PartState)> {
+    if sku != "H60B0" {
+        return vec![];
+    }
+    parts(sku)
+        .iter()
+        .map(|part| {
+            let mut state = known(part.slug).unwrap_or_default();
+            if part.slug == "lower" {
+                state.on = true;
+                state.kelvin = Some(kelvin_step(kelvin));
+                state.rgb = None;
+            } else {
+                state.on = false;
+            }
+            (part.slug, state)
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -520,6 +547,40 @@ mod tests {
             })
         };
         assert!(plan("H16B0", upper, already_on, on()).packets.is_empty());
+    }
+
+    #[test]
+    fn a_white_for_the_whole_h60b0_leaves_only_the_lower_light() {
+        let ripple = PartState {
+            on: true,
+            brightness: Some(30),
+            rgb: Some((1, 2, 3)),
+            kelvin: None,
+        };
+        let known = |slug: &str| (slug == "ripple").then_some(ripple);
+        let changes = after_whole_lamp_white("H60B0", 4040, known);
+        let state = |slug: &str| changes.iter().find(|(s, _)| *s == slug).map(|(_, s)| *s);
+
+        let lower = state("lower").unwrap();
+        assert!(lower.on);
+        assert_eq!((lower.kelvin, lower.rgb), (Some(4000), None));
+        // The others go off, and keep what they showed
+        assert_eq!(state("side").map(|s| s.on), Some(false));
+        assert_eq!(
+            state("ripple"),
+            Some(PartState {
+                on: false,
+                ..ripple
+            })
+        );
+        assert_eq!(changes.len(), 3);
+
+        for sku in ["H16B0", "H7025", "H6062"] {
+            assert!(
+                after_whole_lamp_white(sku, 4000, |_| None).is_empty(),
+                "{sku}"
+            );
+        }
     }
 
     #[test]
