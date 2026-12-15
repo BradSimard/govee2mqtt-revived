@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.15.1916
+
+- H7105: the night light (on, off, brightness) and oscillation are sent with the commands homebridge-govee uses for this fan, as the previous ones did nothing. Not yet confirmed on an H7105
+
 ## 2026.12.15.1842
 
 - H7105: the night light command is sent differently, as the previous one did nothing (switching it on or off, or changing its brightness). Not yet confirmed on a fan
