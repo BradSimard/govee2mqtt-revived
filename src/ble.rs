@@ -2733,6 +2733,86 @@ a3 ff 00 01 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 5d
         assert_eq!(rules.apply(vec![0x7f, 0x99]), vec![0x7f, 0x99]);
     }
 
+    /// The whole upload for a scene with parameters `params`, one hex line
+    /// per 20-byte frame.
+    fn pinned_frames(sku: &str, params: &[u8]) -> Vec<String> {
+        let command = SetSceneCode::new(10, data_encoding::BASE64.encode(params), sku.to_string());
+        scene_hex(&command).lines().map(str::to_string).collect()
+    }
+
+    /// The frames each prefix rule produces, pinned so that a change to how a
+    /// scene is chosen cannot alter a model that already works. Every scene is
+    /// one data frame followed by the frame that selects scene code 10.
+    #[test]
+    fn pinned_scene_frames_of_every_prefix_rule() {
+        let cases: &[(&str, &[u8], &str)] = &[
+            (
+                "H2800",
+                &[0x0a, 0x04, 0x27, 0x00],
+                "a3 ff 01 01 0a 04 27 00 00 00 00 00 00 00 00 00 00 00 00 75",
+            ),
+            (
+                "H60B0",
+                &[0x51, 0x00, 0x06, 0x0a, 0x04, 0x27, 0x00],
+                "a3 ff 01 01 0a 04 27 00 00 00 00 00 00 00 00 00 00 00 00 75",
+            ),
+            (
+                "H6022",
+                &[0x41, 0x00, 0xff, 0x00, 0x64],
+                "a3 ff 01 01 58 5a 00 ff 00 64 00 00 00 00 00 00 00 00 00 c5",
+            ),
+            (
+                "H6066",
+                &[0x12, 0x00, 0x00, 0x00, 0x00, 0xaa, 0xbb],
+                "a3 ff 01 01 04 aa bb 00 00 00 00 00 00 00 00 00 00 00 00 49",
+            ),
+            (
+                "H6065",
+                &[0x12, 0x00, 0x0c, 0x00, 0x0f, 0x01],
+                "a3 ff 01 01 04 01 00 00 00 00 00 00 00 00 00 00 00 00 00 59",
+            ),
+            (
+                "H6092",
+                &[0x21, 0x01, 0x02],
+                "a3 ff 01 01 56 0b 01 02 00 00 00 00 00 00 00 00 00 00 00 02",
+            ),
+            (
+                "H6052",
+                &[0x01, 0x11, 0x05, 0x06],
+                "a3 ff 01 01 07 05 06 00 00 00 00 00 00 00 00 00 00 00 00 58",
+            ),
+            (
+                "H610A",
+                &[0x0a, 0x01, 0x02],
+                "a3 ff 01 01 0a 01 02 00 00 00 00 00 00 00 00 00 00 00 00 55",
+            ),
+            (
+                "H70C4",
+                &[0x41, 0x01, 0x02],
+                "a4 ff 01 01 41 01 02 00 00 00 00 00 00 00 00 00 00 00 00 19",
+            ),
+            // A model with no rule: the generic 0x02 goes in front
+            (
+                "H9999",
+                &[0x0a, 0x04, 0x27, 0x00],
+                "a3 ff 01 01 02 0a 04 27 00 00 00 00 00 00 00 00 00 00 00 77",
+            ),
+            (
+                "H9999",
+                &[0x01, 0x02, 0x03],
+                "a3 ff 01 01 02 01 02 03 00 00 00 00 00 00 00 00 00 00 00 5e",
+            ),
+        ];
+        for (sku, params, upload) in cases {
+            let frames = pinned_frames(sku, params);
+            assert_eq!(frames.len(), 2, "{sku} {params:02x?}");
+            assert_eq!(&frames[0], upload, "{sku} {params:02x?}");
+            assert_eq!(
+                frames[1], "33 05 04 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 38",
+                "{sku} {params:02x?}"
+            );
+        }
+    }
     fn decode_base64(sku: &str, b64: &str) -> GoveeBlePacket {
         let bytes = data_encoding::BASE64.decode(b64.as_bytes()).unwrap();
         MGR.decode_for_sku(sku, &bytes)
