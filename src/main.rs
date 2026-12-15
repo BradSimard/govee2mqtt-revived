@@ -18,6 +18,7 @@ mod music;
 mod platform_api;
 mod rest_api;
 mod scene_speed;
+mod segment_frames;
 mod sensitive;
 mod service;
 mod temperature;

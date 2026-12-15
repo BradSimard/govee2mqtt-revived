@@ -11,6 +11,8 @@
 //! The lamp reports none of this back, so what is shown is what was last
 //! asked for.
 
+use crate::segment_frames;
+
 /// The white range that the parts which take a colour temperature accept;
 /// outside it an H60B0 part goes dark
 pub const MIN_KELVIN: u32 = 2700;
@@ -157,51 +159,6 @@ pub fn part(sku: &str, slug: &str) -> Option<&'static Part> {
     parts(sku).iter().find(|part| part.slug == slug)
 }
 
-/// The green and blue that the Govee app sends along with a white, for every
-/// 100 K from 2700 K to 6500 K; red is always full. From
-/// <https://github.com/teh-hippo/ha-govee-led-ble>
-const WHITES: [[u8; 2]; 39] = [
-    [0xae, 0x54],
-    [0xb2, 0x5b],
-    [0xb6, 0x62],
-    [0xb9, 0x69],
-    [0xbd, 0x6f],
-    [0xc0, 0x76],
-    [0xc3, 0x7c],
-    [0xc6, 0x82],
-    [0xc9, 0x87],
-    [0xcb, 0x8d],
-    [0xce, 0x92],
-    [0xd0, 0x97],
-    [0xd3, 0x9c],
-    [0xd5, 0xa1],
-    [0xd7, 0xa6],
-    [0xd9, 0xab],
-    [0xdb, 0xaf],
-    [0xdd, 0xb4],
-    [0xdf, 0xb8],
-    [0xe1, 0xbc],
-    [0xe2, 0xc0],
-    [0xe4, 0xc4],
-    [0xe5, 0xc8],
-    [0xe7, 0xcc],
-    [0xe8, 0xd0],
-    [0xea, 0xd3],
-    [0xeb, 0xd7],
-    [0xed, 0xda],
-    [0xee, 0xde],
-    [0xef, 0xe1],
-    [0xf0, 0xe4],
-    [0xf1, 0xe7],
-    [0xf3, 0xea],
-    [0xf4, 0xed],
-    [0xf5, 0xf0],
-    [0xf6, 0xf3],
-    [0xf7, 0xf7],
-    [0xf8, 0xf8],
-    [0xf9, 0xfb],
-];
-
 /// The lamps take multiples of 100 K within their range
 fn kelvin_step(kelvin: u32) -> u32 {
     (kelvin.clamp(MIN_KELVIN, MAX_KELVIN) + 50) / 100 * 100
@@ -247,10 +204,7 @@ impl Part {
             Control::Source { source, mask, .. } => {
                 Self::source_packet(source, 2, &[percent], mask)
             }
-            Control::Segments { mask, .. } => {
-                let [m0, m1, m2, _] = mask.to_le_bytes();
-                vec![0x33, 0x05, 0x15, 0x02, percent, m0, m1, m2]
-            }
+            Control::Segments { mask, .. } => segment_frames::brightness_frame(mask, percent),
         }
     }
 
@@ -264,10 +218,7 @@ impl Part {
             Control::Source { source, mask, .. } => {
                 Self::source_packet(source, 1, &[r, g, b, 0, 0], mask)
             }
-            Control::Segments { mask, .. } => {
-                let [m0, m1, m2, _] = mask.to_le_bytes();
-                vec![0x33, 0x05, 0x15, 0x01, r, g, b, 0, 0, 0, 0, 0, m0, m1, m2]
-            }
+            Control::Segments { mask, .. } => segment_frames::colour_frame(mask, [r, g, b]),
         })
     }
 
@@ -290,12 +241,8 @@ impl Part {
                 }
             }
             Control::Segments { mask, .. } => {
-                let index = (kelvin - MIN_KELVIN) as usize / 100;
-                let [g, b] = *WHITES.get(index)?;
-                let [m0, m1, m2, _] = mask.to_le_bytes();
-                vec![
-                    0x33, 0x05, 0x15, 0x01, 0xff, 0xff, 0xff, high, low, 0xff, g, b, m0, m1, m2,
-                ]
+                let white_point = segment_frames::govee_white(kelvin)?;
+                segment_frames::white_frame(mask, kelvin as u16, [0xff; 3], white_point)
             }
         })
     }
@@ -571,6 +518,7 @@ mod tests {
             for (kelvin, high, low, g, b) in [
                 (2700, 0x0a, 0x8c, 0xae, 0x54),
                 (4000, 0x0f, 0xa0, 0xd5, 0xa1),
+                (6300, 0x18, 0x9c, 0xf7, 0xf7),
                 (6500, 0x19, 0x64, 0xf9, 0xfb),
             ] {
                 assert_eq!(
@@ -665,6 +613,9 @@ mod tests {
             assert_eq!((parts(sku).len(), slugs.len()), (count, count), "{sku}");
         }
         assert_eq!(kelvin_step(MIN_KELVIN - 500), MIN_KELVIN);
-        assert_eq!(WHITES.len() as u32, (MAX_KELVIN - MIN_KELVIN) / 100 + 1);
+        assert_eq!(
+            segment_frames::GOVEE_WHITES.len() as u32,
+            (MAX_KELVIN - MIN_KELVIN) / 100 + 1
+        );
     }
 }

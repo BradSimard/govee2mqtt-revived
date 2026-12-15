@@ -1,3 +1,4 @@
+use crate::segment_frames;
 use anyhow::anyhow;
 use anyhow::Context;
 use once_cell::sync::Lazy;
@@ -2173,9 +2174,9 @@ pub fn encode_segment_rgb(
                 0x33, 0x05, 0x15, 0x01, r, g, b, 0x00, 0x00, mask_lo, mask_hi,
             ]
         }
-        SegmentRgbLayout::Rgbic => vec![
-            0x33, 0x05, 0x15, 0x01, r, g, b, 0x00, 0x00, 0x00, 0x00, 0x00, mask_lo, mask_hi,
-        ],
+        SegmentRgbLayout::Rgbic => {
+            segment_frames::colour_frame(u16::from_le_bytes([mask_lo, mask_hi]).into(), [r, g, b])
+        }
     };
     Ok(Base64HexBytes::with_bytes(bytes))
 }
@@ -2187,10 +2188,9 @@ pub fn encode_segment_brightness(
     brightness: u8,
 ) -> anyhow::Result<Base64HexBytes> {
     let [mask_lo, mask_hi] = build_segment_bitmask(segments)?;
-    let clamped = brightness.min(100);
-    Ok(Base64HexBytes::with_bytes(vec![
-        0x33, 0x05, 0x15, 0x02, clamped, mask_lo, mask_hi,
-    ]))
+    Ok(Base64HexBytes::with_bytes(
+        segment_frames::brightness_frame(u16::from_le_bytes([mask_lo, mask_hi]).into(), brightness),
+    ))
 }
 
 /// Largest group count the 3-byte group mask of the H706 family can address.
@@ -2214,25 +2214,19 @@ pub fn build_group_mask(groups: &[u32]) -> anyhow::Result<u32> {
 
 /// Group colour for the H706 family: `33 05 15 01 R G B 00 00 00 00 00 <mask, 4 bytes LE>`.
 pub fn encode_group_rgb(groups: &[u32], r: u8, g: u8, b: u8) -> anyhow::Result<Base64HexBytes> {
-    let mask = build_group_mask(groups)?.to_le_bytes();
-    let mut data = vec![0x33, 0x05, 0x15, 0x01, r, g, b, 0, 0, 0, 0, 0];
-    data.extend_from_slice(&mask);
-    Ok(Base64HexBytes::with_bytes(data))
+    let mask = build_group_mask(groups)?;
+    Ok(Base64HexBytes::with_bytes(segment_frames::colour_frame(
+        mask,
+        [r, g, b],
+    )))
 }
 
 /// Group brightness for the H706 family: `33 05 15 02 <percent> <mask, 3 bytes LE>`.
 pub fn encode_group_brightness(groups: &[u32], percent: u8) -> anyhow::Result<Base64HexBytes> {
-    let mask = build_group_mask(groups)?.to_le_bytes();
-    Ok(Base64HexBytes::with_bytes(vec![
-        0x33,
-        0x05,
-        0x15,
-        0x02,
-        percent.min(100),
-        mask[0],
-        mask[1],
-        mask[2],
-    ]))
+    let mask = build_group_mask(groups)?;
+    Ok(Base64HexBytes::with_bytes(
+        segment_frames::brightness_frame(mask, percent),
+    ))
 }
 
 /// RGB white point that the Govee app pairs with a colour temperature.
@@ -2253,13 +2247,15 @@ pub fn white_point_for_kelvin(kelvin: u32) -> [u8; 3] {
 /// `33 05 15 01 00 00 00 <K hi> <K lo> <white point RGB> <mask, 3 bytes LE>`.
 /// The RGB part must be zero; with `ff ff ff` the strip shows plain RGB white.
 pub fn encode_group_white(groups: &[u32], kelvin: u32) -> anyhow::Result<Base64HexBytes> {
-    let mask = build_group_mask(groups)?.to_le_bytes();
+    let mask = build_group_mask(groups)?;
     let kelvin = kelvin.clamp(2000, 9000) as u16;
-    let [kh, kl] = kelvin.to_be_bytes();
-    let [wr, wg, wb] = white_point_for_kelvin(kelvin as u32);
-    Ok(Base64HexBytes::with_bytes(vec![
-        0x33, 0x05, 0x15, 0x01, 0, 0, 0, kh, kl, wr, wg, wb, mask[0], mask[1], mask[2],
-    ]))
+    let white_point = white_point_for_kelvin(kelvin as u32);
+    Ok(Base64HexBytes::with_bytes(segment_frames::white_frame(
+        mask,
+        kelvin,
+        [0, 0, 0],
+        white_point,
+    )))
 }
 
 /// A per-light picture ("graffiti" DIY) for strips such as the H706 family.
