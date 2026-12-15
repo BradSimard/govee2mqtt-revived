@@ -1096,8 +1096,18 @@ impl Client {
         }
 
         self.inner.breaker_failure(device.ip, Instant::now());
-        anyhow::bail!("timed out waiting for status from {}", device.ip);
+        Err(StatusTimeout { ip: device.ip }.into())
     }
+}
+
+/// A lamp did not answer any of the status queries. After a command was
+/// sent, this says only that its effect was not confirmed, so a caller
+/// that can carry on without the confirmation may check for it with
+/// `downcast_ref`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("timed out waiting for status from {ip}")]
+pub struct StatusTimeout {
+    pub ip: IpAddr,
 }
 
 #[cfg(test)]

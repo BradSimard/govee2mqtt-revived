@@ -18,7 +18,7 @@ use crate::hass_mqtt::instance::EntityList;
 use crate::hass_mqtt::light::{colour_without_effect, NO_EFFECT};
 use crate::hass_mqtt::number::mqtt_number_command;
 use crate::hass_mqtt::select::{mqtt_set_hdmi_source, mqtt_set_mode_scene};
-use crate::lan_api::DeviceColor;
+use crate::lan_api::{DeviceColor, StatusTimeout};
 use crate::opt_env_var;
 use crate::platform_api::{from_json, DeviceType};
 use crate::service::coordinator::Coordinator;
@@ -1360,11 +1360,33 @@ async fn ramp_brightness(
         }
         let current = state.device_by_id(&device.id).await;
         last_sent = Some(tokio::time::Instant::now());
-        state
+        let result = state
             .device_set_brightness(current.as_ref().unwrap_or(&device), value)
-            .await?;
+            .await;
+        carry_on_if_unconfirmed(result, &device, "a fade step")?;
     }
     Ok(())
+}
+
+/// A lamp on a slow Wi-Fi link can miss every status query that follows a
+/// command, although it took the command. For a fade that is no reason to
+/// stop: the next step does not depend on the reply. Any other failure, such
+/// as a command that could not be sent, still ends it.
+fn carry_on_if_unconfirmed(
+    result: anyhow::Result<()>,
+    device: &impl std::fmt::Display,
+    what: &str,
+) -> anyhow::Result<()> {
+    match result {
+        Err(err) if err.downcast_ref::<StatusTimeout>().is_some() => {
+            log::warn!(
+                "{device} did not confirm {what}; carrying on. If this repeats, \
+                 raise lan_query_attempts"
+            );
+            Ok(())
+        }
+        other => other,
+    }
 }
 
 /// HASS is sending a command to a light
@@ -1512,9 +1534,8 @@ async fn run_light_command(
                 .unwrap_or(1);
             // Start dim, so that a colour change cannot flash a light that
             // was off at its previous brightness.
-            state
-                .device_set_brightness(device, from)
-                .await
+            let started = state.device_set_brightness(device, from).await;
+            carry_on_if_unconfirmed(started, device, "the start of a fade")
                 .context("mqtt_light_command: state.device_set_brightness")?;
             if let Some(color) = &command.color {
                 state
@@ -3333,6 +3354,40 @@ mod device_availability_test {
 #[cfg(test)]
 mod transition_test {
     use super::*;
+
+    fn timeout() -> anyhow::Error {
+        StatusTimeout {
+            ip: std::net::Ipv4Addr::new(192, 168, 1, 20).into(),
+        }
+        .into()
+    }
+
+    #[test]
+    fn a_fade_carries_on_when_a_status_reply_is_late() {
+        assert!(carry_on_if_unconfirmed(Ok(()), &"lamp", "a step").is_ok());
+        assert!(carry_on_if_unconfirmed(Err(timeout()), &"lamp", "a step").is_ok());
+        // Still found after the caller has added context to it
+        let late = Err(timeout()).context("set brightness");
+        assert!(carry_on_if_unconfirmed(late, &"lamp", "a step").is_ok());
+    }
+
+    #[test]
+    fn a_fade_still_stops_when_a_command_cannot_be_sent() {
+        let failed = Err(anyhow::anyhow!("network unreachable"));
+        assert!(carry_on_if_unconfirmed(failed, &"lamp", "a step").is_err());
+        let other = Err(anyhow::anyhow!(
+            "timed out waiting for status from 192.168.1.20"
+        ));
+        assert!(carry_on_if_unconfirmed(other, &"lamp", "a step").is_err());
+    }
+
+    #[test]
+    fn the_timeout_keeps_its_message() {
+        assert_eq!(
+            timeout().to_string(),
+            "timed out waiting for status from 192.168.1.20"
+        );
+    }
 
     #[test]
     fn transition_seconds_are_clamped() {
