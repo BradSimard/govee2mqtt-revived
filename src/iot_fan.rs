@@ -24,8 +24,12 @@
 //!   percent (1 and 100 seen),
 //!   in the status report and pushed as `multiSync` when it is switched in
 //!   the Govee app. That push is the new status, not the app's command, so
-//!   the command is an analogy with the speed one: `3a 1b 01 <on>
-//!   <brightness>`.
+//!   the command is not captured. `3a 1b 01 <on> <brightness>`, an analogy
+//!   with the speed command, did nothing on an H7105: it neither switched
+//!   the light nor changed its brightness. The command is now `33 1b 01 <on>
+//!   <brightness>`, following the H7160 humidifier, whose night light
+//!   reports as `aa 1b` and is set with `33 1b` (see [`crate::ble`]). `33` is
+//!   the prefix Govee uses for most settings.
 
 use crate::ble::Base64HexBytes;
 
@@ -42,6 +46,8 @@ pub const DEFAULT_NIGHT_LIGHT_BRIGHTNESS: u8 = 0x64;
 
 const STATUS: u8 = 0xaa;
 const COMMAND: u8 = 0x3a;
+/// The prefix of the night light command
+const SET: u8 = 0x33;
 const FRAME_LEN: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,7 +61,7 @@ pub enum IotFanFrame {
         tail: [u8; 6],
         commanded: bool,
     },
-    /// `aa 1b 01 <on> <brightness>`, or the `3a 1b 01` command.
+    /// `aa 1b 01 <on> <brightness>`, or the `33 1b 01` command.
     NightLight { on: bool, brightness: u8 },
     /// `aa 1d <oscillation block>`, or the `3a 1d` command. The block's first
     /// byte is 1 when it oscillates.
@@ -82,9 +88,7 @@ impl IotFanFrame {
                     commanded: *prefix == COMMAND,
                 })
             }
-            [STATUS | COMMAND, 0x1b, 0x01, on @ (0 | 1), brightness, rest @ ..]
-                if all_zero(rest) =>
-            {
+            [STATUS | SET, 0x1b, 0x01, on @ (0 | 1), brightness, rest @ ..] if all_zero(rest) => {
                 Some(Self::NightLight {
                     on: *on == 1,
                     brightness: *brightness,
@@ -178,7 +182,7 @@ pub fn set_oscillation_command(on: bool, block: [u8; 6]) -> Base64HexBytes {
 /// The frame that sets the night light: on or off, and its brightness in
 /// percent.
 pub fn set_night_light_command(on: bool, brightness: u8) -> Base64HexBytes {
-    Base64HexBytes::with_bytes(vec![COMMAND, 0x1b, 0x01, u8::from(on), brightness])
+    Base64HexBytes::with_bytes(vec![SET, 0x1b, 0x01, u8::from(on), brightness])
 }
 
 #[cfg(test)]
@@ -267,17 +271,32 @@ mod test {
         }
     }
 
-    /// Not captured from the app: the status frame with the command prefix
+    /// Not captured from the app: the status frame with the `33` prefix
     #[test]
     fn builds_the_night_light_command() {
         assert_eq!(
             set_night_light_command(true, 0x64).as_bytes(),
-            bytes("3a 1b 01 01 64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 45").as_slice()
+            bytes("33 1b 01 01 64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4c").as_slice()
         );
         assert_eq!(
             set_night_light_command(false, 0x64).as_bytes(),
-            bytes("3a 1b 01 00 64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 44").as_slice()
+            bytes("33 1b 01 00 64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4d").as_slice()
         );
+    }
+
+    /// The bridge shows the command's effect before the fan reports it, so
+    /// the frame it sends must read back as the same night light
+    #[test]
+    fn reads_back_the_night_light_command() {
+        for on in [true, false] {
+            assert_eq!(
+                IotFanFrame::parse(set_night_light_command(on, 40).as_bytes(), 12),
+                Some(IotFanFrame::NightLight { on, brightness: 40 })
+            );
+        }
+        // The old guess is not taken as a night light change
+        let old = "3a 1b 01 00 64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 44";
+        assert_eq!(IotFanFrame::parse(&bytes(old), 12), None);
     }
 
     #[test]
