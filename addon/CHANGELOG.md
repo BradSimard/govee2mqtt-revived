@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026.12.15.2217
+
+- Experimental part lights for the H16B0, H60B0 and H7025 (disabled until you enable them); the H60B0 part lights follow a white for the whole lamp
+- Lights have an Effect Speed control, and their effect list starts with None, which goes back to a single colour (also on the web page)
+- The web page has a white temperature slider
+- Leak sensors (H5059) have a Moisture sensor showing wet or dry, and their event is named Leak
+- Groups: white temperature, turning off works (it only dimmed), Home Assistant remembers what a group shows, and DreamView groups have all their effects again
+- A new effect shows in Home Assistant at once; on and off are sent again when a lamp on the LAN misses them; brightness fades take as long as asked and carry on when a lamp is slow to confirm a step
+- H16B0 effects and plain H60B0 scenes work over the LAN; scenes of a model without its own rule are framed by the scene's type
+- H6052: controlled over the Platform API when it has no LAN
+- Gateways no longer appear as empty devices
+
+Details: https://github.com/BradSimard/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## 2026.12.15.1927
 
 - H7105: changing the night light brightness no longer sometimes does nothing, or jumps back to the old brightness in Home Assistant
