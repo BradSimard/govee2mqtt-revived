@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.15.1842
+
+- H7105: the night light command is sent differently, as the previous one did nothing (switching it on or off, or changing its brightness). Not yet confirmed on a fan
+
 ## 2026.12.14.1414
 
 - The images are now on Docker Hub: `gossamersolid/govee2mqtt-revived`
