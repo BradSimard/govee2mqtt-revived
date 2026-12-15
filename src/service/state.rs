@@ -838,16 +838,12 @@ impl State {
                 "night light brightness {brightness} is outside 1..=100 for {device}"
             );
         }
-        let mut frames = vec![(
-            IotFanSend::MultiSync,
-            crate::iot_fan::set_night_light_power_command(on),
-        )];
-        if let Some(brightness) = brightness {
-            frames.push((
-                IotFanSend::MultiSync,
-                crate::iot_fan::set_night_light_brightness_command(brightness),
-            ));
-        }
+        let brightness = brightness.filter(|_| on);
+        let frames =
+            crate::iot_fan::night_light_commands(on, brightness, device.iot_fan.night_light)
+                .into_iter()
+                .map(|frame| (IotFanSend::MultiSync, frame))
+                .collect();
         self.send_iot_fan_command(
             device,
             frames,
@@ -865,9 +861,9 @@ impl State {
         .await
     }
 
-    /// Send frames to a fan that only IoT describes, each in its own message
-    /// and in order, show their effect right away, then ask the fan for its
-    /// status to confirm it.
+    /// Send frames to a fan that only IoT describes, each in its own message,
+    /// in order and a moment apart, show their effect right away, then ask
+    /// the fan for its status a little later to confirm it.
     async fn send_iot_fan_command(
         self: &Arc<Self>,
         device: &Device,
@@ -888,7 +884,11 @@ impl State {
             .await
             .with_context(|| format!("Unable to set {device} {what}: no AWS IoT"))?;
         log::info!("Using IoT API to set {device} {what}");
-        for (send, frame) in frames {
+        for (index, (send, frame)) in frames.into_iter().enumerate() {
+            // A frame sent right behind another was sometimes missed
+            if index > 0 {
+                sleep(IOT_FAN_FRAME_GAP).await;
+            }
             match send {
                 IotFanSend::PtReal => iot.send_real(entry, frame.base64()).await?,
                 IotFanSend::MultiSync => iot.send_multi_sync(entry, frame.base64()).await?,
@@ -897,9 +897,19 @@ impl State {
 
         apply(&mut self.device_mut(&device.sku, &device.id).await.iot_fan);
         self.notify_of_state_change(&device.id).await.ok();
-        if let Err(err) = iot.request_status_update(entry).await {
-            log::warn!("Asking {device} for its status after setting {what}: {err:#}");
-        }
+
+        // Asked at once, the fan can answer with the state from before the
+        // command, which put Home Assistant back to it. Asked later, in a
+        // task of its own, so as not to hold the device's control permit.
+        let entry = entry.clone();
+        let label = device.to_string();
+        let what = what.to_string();
+        tokio::spawn(async move {
+            sleep(IOT_FAN_STATUS_DELAY).await;
+            if let Err(err) = iot.request_status_update(&entry).await {
+                log::warn!("Asking {label} for its status after setting {what}: {err:#}");
+            }
+        });
         Ok(())
     }
 
@@ -2835,6 +2845,14 @@ fn enrich_scene_names(
         })
         .collect()
 }
+
+/// The pause between two frames of one command to a fan that only IoT
+/// describes
+const IOT_FAN_FRAME_GAP: Duration = Duration::from_millis(500);
+
+/// How long after a command to a fan that only IoT describes its status is
+/// asked for
+const IOT_FAN_STATUS_DELAY: Duration = Duration::from_secs(2);
 
 /// How a frame for a fan that only IoT describes is sent
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

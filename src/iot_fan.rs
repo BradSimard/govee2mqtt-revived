@@ -201,6 +201,28 @@ pub fn set_night_light_brightness_command(percent: u8) -> Base64HexBytes {
     Base64HexBytes::with_bytes(vec![COMMAND, 0x1b, 0x01, 0x02, percent])
 }
 
+/// The `multiSync` frames for a night light command, in the order to send
+/// them. Home Assistant sends a brightness change as "on, at this
+/// brightness". When the fan has reported the light on, only the brightness
+/// is sent, as homebridge-govee does: a second frame right behind the first
+/// was sometimes missed.
+pub fn night_light_commands(
+    on: bool,
+    brightness: Option<u8>,
+    reported_on: Option<bool>,
+) -> Vec<Base64HexBytes> {
+    let mut frames = vec![];
+    if !(on && brightness.is_some() && reported_on == Some(true)) {
+        frames.push(set_night_light_power_command(on));
+    }
+    if on {
+        if let Some(percent) = brightness {
+            frames.push(set_night_light_brightness_command(percent));
+        }
+    }
+    frames
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -302,6 +324,31 @@ mod test {
             set_night_light_brightness_command(40).as_bytes(),
             bytes("3a 1b 01 02 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0a").as_slice()
         );
+    }
+
+    #[test]
+    fn sends_only_the_brightness_to_a_lit_night_light() {
+        let sent = |on, brightness, reported| -> Vec<Vec<u8>> {
+            night_light_commands(on, brightness, reported)
+                .iter()
+                .map(|frame| frame.as_bytes().to_vec())
+                .collect()
+        };
+        let power_on = set_night_light_power_command(true).as_bytes().to_vec();
+        let power_off = set_night_light_power_command(false).as_bytes().to_vec();
+        let dim = set_night_light_brightness_command(40).as_bytes().to_vec();
+        assert_eq!(sent(true, Some(40), Some(true)), vec![dim.clone()]);
+        // Off or not reported yet: switch it on first
+        for reported in [Some(false), None] {
+            assert_eq!(
+                sent(true, Some(40), reported),
+                vec![power_on.clone(), dim.clone()]
+            );
+        }
+        assert_eq!(sent(true, None, Some(true)), vec![power_on]);
+        assert_eq!(sent(false, None, Some(true)), vec![power_off.clone()]);
+        // A brightness never comes with off
+        assert_eq!(sent(false, Some(40), Some(true)), vec![power_off]);
     }
 
     /// Commands the fan may push back are not read as its status: these
