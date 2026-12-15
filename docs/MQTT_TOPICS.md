@@ -31,6 +31,7 @@ arrive over a separate connection to Govee and need nothing from your broker.
 | `gv2mqtt/switch/<id>/command/<instance>` | `ON` or `OFF`. `<instance>` is Govee's name, such as `powerSwitch` |
 | `gv2mqtt/fan/<id>/command` | `ON` or `OFF` |
 | `gv2mqtt/fan/<id>/set-percentage` | A speed step number |
+| `gv2mqtt/light/<id>/night-light/command` | The night light of a fan Govee's Platform API does not list (H7105). JSON: `state` (`ON` or `OFF`) and `brightness` in percent. AWS IoT only |
 | `gv2mqtt/number/<id>/command/<mode_name>/<work_mode>` | A whole number, the setting for that work mode |
 | `gv2mqtt/humidifier/<id>/set-mode` | A work mode name |
 | `gv2mqtt/humidifier/<id>/set-target` | A target humidity in percent |
@@ -72,6 +73,7 @@ arrive over a separate connection to Govee and need nothing from your broker.
 | `gv2mqtt/switch/<id>/<instance>/state` | `ON` or `OFF` |
 | `gv2mqtt/fan/<id>/state` | Fan power |
 | `gv2mqtt/fan/<id>/notify-percentage`, `notify-preset-mode`, `notify-oscillation` | Fan speed, preset and oscillation |
+| `gv2mqtt/light/<id>/night-light/state` | State of that night light as JSON |
 | `gv2mqtt/humidifier/<id>/state`, `notify-mode`, `notify-target` | Humidifier state |
 | `gv2mqtt/number/<id>/state/<mode_name>` | A work mode setting |
 | `gv2mqtt/sensor/<unique_id>/state` | A sensor value |

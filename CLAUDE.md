@@ -10,7 +10,7 @@ Unconfirmed hardware observations from a contributor are in
 
 | Remote | Repository | Role |
 |---|---|---|
-| `origin` | `fleshinachair/govee2mqtt-revived` | This fork |
+| `origin` | `BradSimard/govee2mqtt-revived` | This fork |
 | `upstream` | `wez/govee2mqtt` | Original project |
 | `extended` | `florianhorner/govee2mqtt-extended` | Sibling fork we cherry-pick from |
 
@@ -181,6 +181,7 @@ once after 120 s when a sign-in failed right after a 2FA code was entered.
 | `src/rest_api.rs` | Client for the older REST API; nothing calls it |
 | `src/cache.rs` | SQLite-backed response cache, with an in-memory fallback for failed writes |
 | `src/music.rs` | Per-SKU music palette profiles for LAN |
+| `src/iot_fan.rs` | IoT frames of fans the Platform API does not list (H7105) |
 | `src/sensitive.rs` | Redaction of secrets in logs and errors |
 | `src/hass_mqtt/command_routes.rs` | The single list of command topics and routes |
 | `src/service/platform_mqtt.rs` | Govee's cloud MQTT broker, for device events |
@@ -335,7 +336,7 @@ beyond the local network.
 | `build.yml` | After tests: cross-compiles and publishes images; builds the add-on on tags |
 | `no-response.yml` | Closes issues awaiting a reply |
 
-Image names under `ghcr.io/fleshinachair/`:
+Image names on Docker Hub under `gossamersolid/` (secret `DOCKERHUB_TOKEN`):
 
 - `govee2mqtt-revived:latest`, `:main`, `:standalone-<tag>`: standalone
 - `govee2mqtt-revived:<tag>`: multi-arch add-on, which Supervisor pulls

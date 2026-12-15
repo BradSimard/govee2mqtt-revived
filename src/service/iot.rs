@@ -1,4 +1,5 @@
 use crate::ble::{Base64HexBytes, GoveeBlePacket, HumidifierAutoMode, NotifyHumidifierMode};
+use crate::iot_fan::IotFanFrame;
 use crate::lan_api::{DeviceColor, DeviceStatus};
 use crate::platform_api::{from_json, DeviceType};
 use crate::service::device::{reported_brightness_percent, Device};
@@ -210,6 +211,30 @@ impl IotClient {
         commands: Vec<String>,
     ) -> anyhow::Result<()> {
         log::trace!("send_real for {} to {commands:?}", device.device);
+        self.send_frames(device, "ptReal", commands)
+            .await
+            .context("IotClient::send_real")
+    }
+
+    /// Send frames as `multiSync`, the shape in which some appliances take
+    /// settings that `ptReal` does not reach (see [`crate::iot_fan`])
+    pub async fn send_multi_sync(
+        &self,
+        device: &DeviceEntry,
+        commands: Vec<String>,
+    ) -> anyhow::Result<()> {
+        log::trace!("send_multi_sync for {} to {commands:?}", device.device);
+        self.send_frames(device, "multiSync", commands)
+            .await
+            .context("IotClient::send_multi_sync")
+    }
+
+    async fn send_frames(
+        &self,
+        device: &DeviceEntry,
+        cmd: &str,
+        commands: Vec<String>,
+    ) -> anyhow::Result<()> {
         let device_topic = device.device_topic()?;
 
         self.client
@@ -217,7 +242,7 @@ impl IotClient {
                 device_topic,
                 serde_json::to_string(&serde_json::json!({
                     "msg": {
-                        "cmd": "ptReal",
+                        "cmd": cmd,
                         "data": {
                             "command": commands,
                         },
@@ -229,8 +254,7 @@ impl IotClient {
                 QoS::AtMostOnce,
                 false,
             )
-            .await
-            .context("IotClient::send_real")?;
+            .await?;
         Ok(())
     }
 
@@ -702,7 +726,13 @@ fn merge_iot_packet(device: &mut Device, sku: &str, packet: &Packet) {
 
     if let Some(op) = &packet.op {
         let is_light = matches!(device.device_type(), DeviceType::Light);
+        let iot_fan_speeds = device.iot_fan_speeds();
         for cmd in &op.command {
+            if let Some(max_speed) = iot_fan_speeds {
+                if let Some(frame) = IotFanFrame::parse(cmd.as_bytes(), max_speed) {
+                    device.iot_fan.apply(frame);
+                }
+            }
             if is_light {
                 if let Some(report) = cmd.light_mode_report() {
                     device.set_reported_light_mode(report);
@@ -1274,6 +1304,68 @@ mod test {
         .unwrap();
         merge_iot_packet(&mut device, "H7160", &packet);
         assert_eq!(device.active_scene_name(), None);
+    }
+
+    /// An H7105 tower fan's status report, then what it pushed when its speed
+    /// was set to 7 in the Govee app (upstream wez/govee2mqtt#237)
+    #[test]
+    fn h7105_reports_power_and_speed() {
+        let mut device = Device::new("H7105", "AA:BB:CC:DD:EE:FF:11:22");
+        let status: Packet =
+            from_json(include_str!("../../test-data/h7105-iot-status.json")).unwrap();
+        merge_iot_packet(&mut device, "H7105", &status);
+        assert_eq!(device.device_state().map(|s| s.on), Some(true));
+        assert_eq!(device.iot_fan.current_speed(), Some(6));
+        // Its `aa 05 04 0c` is not a light scene
+        assert_eq!(device.active_scene_name(), None);
+
+        let push: Packet =
+            from_json(include_str!("../../test-data/h7105-iot-speed-push.json")).unwrap();
+        merge_iot_packet(&mut device, "H7105", &push);
+        assert_eq!(device.iot_fan.current_speed(), Some(7));
+        assert_eq!(device.device_state().map(|s| s.on), Some(true));
+    }
+
+    /// The H7105's night light: on in its status report, then what it pushed
+    /// when the night light was switched off in the Govee app
+    #[test]
+    fn h7105_reports_its_night_light() {
+        let mut device = Device::new("H7105", "AA:BB:CC:DD:EE:FF:11:22");
+        let status: Packet =
+            from_json(include_str!("../../test-data/h7105-iot-status.json")).unwrap();
+        merge_iot_packet(&mut device, "H7105", &status);
+        assert_eq!(device.iot_fan.night_light, Some(true));
+        assert_eq!(device.iot_fan.night_light_brightness, Some(0x64));
+
+        let push: Packet = from_json(include_str!(
+            "../../test-data/h7105-iot-night-light-push.json"
+        ))
+        .unwrap();
+        merge_iot_packet(&mut device, "H7105", &push);
+        assert_eq!(device.iot_fan.night_light, Some(false));
+        // The night light is not the fan's power
+        assert_eq!(device.device_state().map(|s| s.on), Some(true));
+    }
+
+    /// What an H7105 pushed when oscillation was switched on in the Govee app
+    #[test]
+    fn h7105_reports_oscillation() {
+        let mut device = Device::new("H7105", "AA:BB:CC:DD:EE:FF:11:22");
+        let status: Packet =
+            from_json(include_str!("../../test-data/h7105-iot-status.json")).unwrap();
+        merge_iot_packet(&mut device, "H7105", &status);
+        assert_eq!(device.iot_fan.oscillating(), Some(false));
+
+        let push: Packet = serde_json::from_value(serde_json::json!({
+            "sku": "H7105",
+            "device": "AA:BB:CC:DD:EE:FF:11:22",
+            "cmd": "multiSync",
+            "state": {"result": 1},
+            "op": {"command": ["qh0BAW4DhAEAAAAAAAAAAAAAAF8="]}
+        }))
+        .unwrap();
+        merge_iot_packet(&mut device, "H7105", &push);
+        assert_eq!(device.iot_fan.oscillating(), Some(true));
     }
 
     /// What an H2800 pushed when a scene was picked in the Govee app: the

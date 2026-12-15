@@ -5,6 +5,7 @@ use crate::ble::{
     NotifySegmentColors, NotifyZoneState, SegmentColor, ZoneToggle,
 };
 use crate::commands::serve::POLL_INTERVAL;
+use crate::iot_fan::IotFanState;
 use crate::lamp_parts::PartState;
 use crate::lan_api::{DeviceColor, DeviceStatus as LanDeviceStatus, LanDevice};
 use crate::platform_api::{
@@ -292,6 +293,8 @@ pub struct Device {
     pub humidifier_param_by_mode: HashMap<u8, u8>,
     /// What a leak sensor's last event said
     pub water_detected: Option<bool>,
+    /// Mode and speed of a fan that only IoT describes (`iot_fan_speeds`)
+    pub iot_fan: IotFanState,
     pub kettle_base_status: Option<NotifyKettleBaseStatus>,
     /// When the kettle was last seen going from off its base to on it.
     /// Only known once that transition has been observed while running.
@@ -1047,6 +1050,18 @@ impl Device {
             .is_some()
     }
 
+    /// How many speeds the fan takes over IoT, for a fan the Platform API
+    /// does not describe. See [`crate::iot_fan`].
+    pub fn iot_fan_speeds(&self) -> Option<u8> {
+        resolve_quirk(&self.sku).and_then(|quirk| quirk.iot_fan_speeds)
+    }
+
+    /// A fan described only by its quirk and its IoT frames, because the
+    /// Platform API does not list it
+    pub fn is_iot_only_fan(&self) -> bool {
+        self.iot_fan_speeds().is_some() && self.http_device_info.is_none()
+    }
+
     pub fn set_rice_cooker_program(&mut self, program: u8) {
         if self.rice_cooker_program != Some(program) {
             // A program change invalidates the phase until the next
@@ -1744,6 +1759,8 @@ impl Device {
         let device_type = self.device_type();
         match (device_type, self.sku.as_str()) {
             (_, "H7160") => false,
+            // Its status only comes over IoT; the Platform API doesn't list it
+            _ if self.iot_fan_speeds().is_some() => false,
             (DeviceType::Humidifier, _) => true,
             (DeviceType::Light, _) => false,
             (DeviceType::Kettle, _) => true,
@@ -1758,6 +1775,9 @@ impl Device {
     pub fn pollable_via_iot(&self) -> bool {
         if !self.iot_api_supported() {
             return false;
+        }
+        if self.iot_fan_speeds().is_some() {
+            return true;
         }
         let device_type = self.device_type();
         matches!(

@@ -46,6 +46,7 @@ command_routes! {
     SET_MUSIC_PALETTE_ROUTE = "gv2mqtt/:id/set-music-palette";
     FAN_SET_PERCENTAGE_ROUTE = "gv2mqtt/fan/:id/set-percentage";
     FAN_COMMAND_ROUTE = "gv2mqtt/fan/:id/command";
+    FAN_NIGHT_LIGHT_COMMAND_ROUTE = "gv2mqtt/light/:id/night-light/command";
     ENERGY_COUNTER_ROUTE = "gv2mqtt/energy/:id/counter";
     AUTO_STOP_ROUTE = "gv2mqtt/:id/set-auto-stop";
     SET_PIXELS_ROUTE = "gv2mqtt/:id/set-pixels";

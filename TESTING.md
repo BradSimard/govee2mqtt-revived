@@ -457,7 +457,7 @@ New in the sixth pre-release:
 
 From the fourth pre-release, the web page's **Report a problem**
 does most of this for you. Otherwise open an
-[issue](https://github.com/fleshinachair/govee2mqtt-revived/issues) with:
+[issue](https://github.com/BradSimard/govee2mqtt-revived/issues) with:
 
 * The device model, such as `H6159`
 * The version from the add-on's **Info** tab

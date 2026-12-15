@@ -75,9 +75,11 @@ pub struct LanDiscoArguments {
     #[arg(long, global = true)]
     pub global_broadcast: bool,
 
-    /// Addresses to scan. May be broadcast addresses or individual
-    /// IP addresses. Can be specified multiple times.
-    /// You may also set GOVEE_LAN_SCAN=10.0.0.1,10.0.0.2 via the environment.
+    /// Addresses to scan. May be individual IP addresses, broadcast
+    /// addresses, or IPv4 subnets such as 192.168.10.0/24 (at most a /22),
+    /// in which every host is scanned. Can be specified multiple times.
+    /// You may also set GOVEE_LAN_SCAN=10.0.0.1,192.168.10.0/24 via the
+    /// environment.
     #[arg(long, global = true)]
     pub scan: Vec<String>,
 
@@ -183,11 +185,21 @@ impl LanDiscoArguments {
         }
 
         for name in scan_names {
+            let name = name.trim();
+            if name.is_empty() {
+                continue;
+            }
+            if name.contains('/') {
+                options
+                    .additional_addresses
+                    .extend(expand_scan_subnet(name)?);
+                continue;
+            }
             match name.parse::<IpAddr>() {
                 Ok(addr) => {
                     options.additional_addresses.push(addr);
                 }
-                Err(err1) => match (name.as_str(), SCAN_PORT).to_socket_addrs() {
+                Err(err1) => match (name, SCAN_PORT).to_socket_addrs() {
                     Ok(addrs) => {
                         for a in addrs {
                             options.additional_addresses.push(a.ip());
@@ -213,6 +225,50 @@ impl LanDiscoArguments {
             Ok(self.disco_timeout)
         }
     }
+}
+
+/// The shortest prefix accepted for a subnet in the scan list. A /22
+/// is 1022 hosts; each discovery round sends one small packet to each.
+const MIN_SCAN_PREFIX: u8 = 22;
+
+/// Expand an IPv4 subnet such as `192.168.10.0/24` into the addresses
+/// to send a scan to. Devices on another subnet do not see multicast
+/// or broadcast discovery, but they answer a scan sent to them directly.
+/// The network and broadcast addresses are left out, except in a /31
+/// or /32, where every address is a host.
+fn expand_scan_subnet(entry: &str) -> anyhow::Result<Vec<IpAddr>> {
+    let (addr, prefix) = entry
+        .split_once('/')
+        .with_context(|| format!("{entry} is not a subnet"))?;
+    let addr: Ipv4Addr = addr.trim().parse().with_context(|| {
+        format!("{entry}: only IPv4 subnets are supported, such as 192.168.10.0/24")
+    })?;
+    let prefix: u8 = prefix
+        .trim()
+        .parse()
+        .with_context(|| format!("{entry}: the prefix length must be a number"))?;
+    if prefix > 32 {
+        anyhow::bail!("{entry}: the prefix length must be 32 or less");
+    }
+    if prefix < MIN_SCAN_PREFIX {
+        anyhow::bail!(
+            "{entry}: subnets larger than /{MIN_SCAN_PREFIX} are not scanned; \
+            list smaller subnets or individual addresses instead"
+        );
+    }
+
+    let mask = u32::MAX.checked_shl(32 - u32::from(prefix)).unwrap_or(0);
+    let network = u32::from(addr) & mask;
+    let last = network | !mask;
+    let (first, last) = if prefix >= 31 {
+        (network, last)
+    } else {
+        (network + 1, last - 1)
+    };
+
+    Ok((first..=last)
+        .map(|a| IpAddr::V4(Ipv4Addr::from(a)))
+        .collect())
 }
 
 pub struct DiscoOptions {
@@ -1292,6 +1348,76 @@ mod tests {
             "saturates, not truncates"
         );
         assert_eq!(options.breaker.base_cooldown, 120 * SEC);
+
+        // Phase 3 — scan list: CLI entries come first, then env
+        // entries; subnets expand, blank entries are skipped.
+        std::env::set_var("GOVEE_LAN_SCAN", "10.0.0.9, 192.168.10.0/30 ,");
+        let mut args = disco_args(3, 350, 3, 300);
+        args.scan = vec!["10.0.0.1".to_string()];
+        let options = args.to_disco_options();
+        std::env::remove_var("GOVEE_LAN_SCAN");
+        let options = options.expect("options");
+        let want: Vec<IpAddr> = ["10.0.0.1", "10.0.0.9", "192.168.10.1", "192.168.10.2"]
+            .iter()
+            .map(|a| a.parse().unwrap())
+            .collect();
+        assert_eq!(options.additional_addresses, want);
+    }
+
+    fn v4(a: &str) -> IpAddr {
+        a.parse().unwrap()
+    }
+
+    #[test]
+    fn subnet_scan_skips_network_and_broadcast() {
+        let addrs = expand_scan_subnet("192.168.10.0/24").unwrap();
+        assert_eq!(addrs.len(), 254);
+        assert_eq!(addrs.first(), Some(&v4("192.168.10.1")));
+        assert_eq!(addrs.last(), Some(&v4("192.168.10.254")));
+    }
+
+    #[test]
+    fn subnet_scan_masks_host_bits() {
+        // A host address with a prefix means its subnet.
+        assert_eq!(
+            expand_scan_subnet("192.168.10.208/24").unwrap(),
+            expand_scan_subnet("192.168.10.0/24").unwrap()
+        );
+    }
+
+    #[test]
+    fn subnet_scan_small_prefixes_keep_every_address() {
+        assert_eq!(
+            expand_scan_subnet("192.168.10.208/32").unwrap(),
+            vec![v4("192.168.10.208")]
+        );
+        assert_eq!(
+            expand_scan_subnet("192.168.10.208/31").unwrap(),
+            vec![v4("192.168.10.208"), v4("192.168.10.209")]
+        );
+    }
+
+    #[test]
+    fn subnet_scan_largest_allowed_is_slash_22() {
+        assert_eq!(expand_scan_subnet("10.1.4.0/22").unwrap().len(), 1022);
+        assert!(expand_scan_subnet("10.1.0.0/21").is_err());
+        assert!(expand_scan_subnet("10.0.0.0/8").is_err());
+        assert!(expand_scan_subnet("0.0.0.0/0").is_err());
+    }
+
+    #[test]
+    fn subnet_scan_rejects_malformed_entries() {
+        for bad in [
+            "192.168.10.0/33",
+            "192.168.10.0/",
+            "192.168.10.0/abc",
+            "192.168.10/24",
+            "/24",
+            "fd00::/120",
+            "example.com/24",
+        ] {
+            assert!(expand_scan_subnet(bad).is_err(), "{bad} should fail");
+        }
     }
 
     #[test]

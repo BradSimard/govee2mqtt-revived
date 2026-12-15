@@ -23,7 +23,7 @@ permissions:
 
 jobs:
   report:
-    if: github.repository == 'fleshinachair/govee2mqtt-revived'
+    if: github.repository == 'BradSimard/govee2mqtt-revived'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}

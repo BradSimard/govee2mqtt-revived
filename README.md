@@ -38,7 +38,7 @@ and their latest readings, such as temperature or presence. Issues are public,
 so read it before you attach it.
 
 If the web page will not open,
-[open an issue](https://github.com/fleshinachair/govee2mqtt-revived/issues/new/choose)
+[open an issue](https://github.com/BradSimard/govee2mqtt-revived/issues/new/choose)
 with your device model (such as H6159), the version, and the log. Check the log
 for personal details first.
 
@@ -48,12 +48,12 @@ Needs Home Assistant 2025.2 or newer.
 
 ### Home Assistant add-on (HAOS and Supervised)
 
-[![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Ffleshinachair%2Fgovee2mqtt-revived)
+[![Add this repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FBradSimard%2Fgovee2mqtt-revived)
 
 Or add it by hand:
 
 1. Go to **Settings → Apps → App store → ⋮ → Repositories**.
-2. Add `https://github.com/fleshinachair/govee2mqtt-revived`.
+2. Add `https://github.com/BradSimard/govee2mqtt-revived`.
 3. Install **Govee to MQTT (Revived)**, configure it, and start it.
 
 Coming from `wez/govee2mqtt`? Read [the migration steps](#migrating-from-wezgovee2mqtt-zero-entity-loss)
@@ -63,7 +63,7 @@ in [Installing the add-on](docs/ADDON.md).
 ### Docker
 
 ```
-ghcr.io/fleshinachair/govee2mqtt-revived:latest
+gossamersolid/govee2mqtt-revived:latest
 ```
 
 See [Running it in Docker](docs/DOCKER.md).
@@ -99,7 +99,7 @@ To go back, stop this add-on and start the old one.
 
 1. Stop the old container: `docker compose down` (without `-v`).
 2. In `docker-compose.yml`, change the image to
-   `ghcr.io/fleshinachair/govee2mqtt-revived:latest`. Keep your `.env` file and
+   `gossamersolid/govee2mqtt-revived:latest`. Keep your `.env` file and
    any volumes.
 3. Start it: `docker compose up -d`
 

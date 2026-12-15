@@ -789,6 +789,160 @@ impl State {
         anyhow::bail!("Unable to set video mode for {device}: no LAN or IoT path available");
     }
 
+    /// Set the speed of a fan that only IoT describes, which also puts it in
+    /// its speed mode. See [`crate::iot_fan`].
+    pub async fn iot_fan_set_speed(
+        self: &Arc<Self>,
+        device: &Device,
+        speed: u8,
+    ) -> anyhow::Result<()> {
+        let max_speed = device
+            .iot_fan_speeds()
+            .with_context(|| format!("{device} has no IoT fan speeds"))?;
+        anyhow::ensure!(
+            (1..=max_speed).contains(&speed),
+            "fan speed {speed} is outside 1..={max_speed} for {device}"
+        );
+        let tail = device
+            .iot_fan
+            .speed_tail
+            .unwrap_or(crate::iot_fan::DEFAULT_SPEED_TAIL);
+        self.send_iot_fan_command(
+            device,
+            vec![(
+                IotFanSend::PtReal,
+                crate::iot_fan::set_speed_command(speed, tail),
+            )],
+            |fan| {
+                fan.apply(crate::iot_fan::IotFanFrame::Speed {
+                    speed,
+                    tail,
+                    commanded: true,
+                })
+            },
+            &format!("fan speed -> {speed}"),
+        )
+        .await
+    }
+
+    /// Switch the oscillation of a fan that only IoT describes. See
+    /// [`crate::iot_fan`].
+    pub async fn iot_fan_set_oscillation(
+        self: &Arc<Self>,
+        device: &Device,
+        on: bool,
+    ) -> anyhow::Result<()> {
+        let block = device
+            .iot_fan
+            .oscillation
+            .or(device.iot_fan.speed_tail)
+            .unwrap_or(crate::iot_fan::DEFAULT_SPEED_TAIL);
+        let (pt_real, multi_sync) = crate::iot_fan::set_oscillation_commands(on, block);
+        self.send_iot_fan_command(
+            device,
+            vec![
+                (IotFanSend::PtReal, pt_real),
+                (IotFanSend::MultiSync, multi_sync),
+            ],
+            |fan| {
+                let mut block = block;
+                block[0] = u8::from(on);
+                fan.apply(crate::iot_fan::IotFanFrame::Oscillation { block })
+            },
+            &format!("oscillation -> {on}"),
+        )
+        .await
+    }
+
+    /// Switch the night light of a fan that only IoT describes, and set its
+    /// brightness when one is given. See [`crate::iot_fan`].
+    pub async fn iot_fan_set_night_light(
+        self: &Arc<Self>,
+        device: &Device,
+        on: bool,
+        brightness: Option<u8>,
+    ) -> anyhow::Result<()> {
+        if let Some(brightness) = brightness {
+            anyhow::ensure!(
+                (1..=100).contains(&brightness),
+                "night light brightness {brightness} is outside 1..=100 for {device}"
+            );
+        }
+        let brightness = brightness.filter(|_| on);
+        let frames =
+            crate::iot_fan::night_light_commands(on, brightness, device.iot_fan.night_light)
+                .into_iter()
+                .map(|frame| (IotFanSend::MultiSync, frame))
+                .collect();
+        self.send_iot_fan_command(
+            device,
+            frames,
+            |fan| {
+                fan.night_light = Some(on);
+                if brightness.is_some() {
+                    fan.night_light_brightness = brightness;
+                }
+            },
+            &match brightness {
+                Some(brightness) => format!("night light -> {on}, {brightness}%"),
+                None => format!("night light -> {on}"),
+            },
+        )
+        .await
+    }
+
+    /// Send frames to a fan that only IoT describes, each in its own message,
+    /// in order and a moment apart, show their effect right away, then ask
+    /// the fan for its status a little later to confirm it.
+    async fn send_iot_fan_command(
+        self: &Arc<Self>,
+        device: &Device,
+        frames: Vec<(IotFanSend, Base64HexBytes)>,
+        apply: impl FnOnce(&mut crate::iot_fan::IotFanState),
+        what: &str,
+    ) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            device.iot_fan_speeds().is_some(),
+            "{device} is not an IoT-only fan"
+        );
+        anyhow::ensure!(
+            device.iot_api_supported(),
+            "IoT control is turned off for {device}, and it has no other way to set its {what}"
+        );
+        let (iot, entry) = self
+            .iot_device(device)
+            .await
+            .with_context(|| format!("Unable to set {device} {what}: no AWS IoT"))?;
+        log::info!("Using IoT API to set {device} {what}");
+        for (index, (send, frame)) in frames.into_iter().enumerate() {
+            // A frame sent right behind another was sometimes missed
+            if index > 0 {
+                sleep(IOT_FAN_FRAME_GAP).await;
+            }
+            match send {
+                IotFanSend::PtReal => iot.send_real(entry, frame.base64()).await?,
+                IotFanSend::MultiSync => iot.send_multi_sync(entry, frame.base64()).await?,
+            }
+        }
+
+        apply(&mut self.device_mut(&device.sku, &device.id).await.iot_fan);
+        self.notify_of_state_change(&device.id).await.ok();
+
+        // Asked at once, the fan can answer with the state from before the
+        // command, which put Home Assistant back to it. Asked later, in a
+        // task of its own, so as not to hold the device's control permit.
+        let entry = entry.clone();
+        let label = device.to_string();
+        let what = what.to_string();
+        tokio::spawn(async move {
+            sleep(IOT_FAN_STATUS_DELAY).await;
+            if let Err(err) = iot.request_status_update(&entry).await {
+                log::warn!("Asking {label} for its status after setting {what}: {err:#}");
+            }
+        });
+        Ok(())
+    }
+
     pub async fn device_set_brightness(
         self: &Arc<Self>,
         device: &Device,
@@ -2887,6 +3041,21 @@ fn enrich_scene_names(
             }
         })
         .collect()
+}
+
+/// The pause between two frames of one command to a fan that only IoT
+/// describes
+const IOT_FAN_FRAME_GAP: Duration = Duration::from_millis(500);
+
+/// How long after a command to a fan that only IoT describes its status is
+/// asked for
+const IOT_FAN_STATUS_DELAY: Duration = Duration::from_secs(2);
+
+/// How a frame for a fan that only IoT describes is sent
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum IotFanSend {
+    PtReal,
+    MultiSync,
 }
 
 #[cfg(test)]

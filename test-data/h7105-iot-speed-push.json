@@ -1,0 +1,25 @@
+{
+  "proType": 2,
+  "sku": "H7105",
+  "device": "AA:BB:CC:DD:EE:FF:11:22",
+  "softVersion": "1.00.29",
+  "wifiSoftVersion": "1.00.29",
+  "cmd": "multiSync",
+  "type": 0,
+  "transaction": "u_1700000000000000",
+  "pactType": 2,
+  "pactCode": 1,
+  "uE0": 0,
+  "mWifi": 0,
+  "mCert": 1,
+  "uqerr": 0,
+  "umerr": 0,
+  "state": {
+    "result": 1
+  },
+  "op": {
+    "command": [
+      "OgUBBwABbgOEAQAAAAAAAAAAANA="
+    ]
+  }
+}

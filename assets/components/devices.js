@@ -5,7 +5,7 @@ import { Task } from '@lit/task';
 import { timeAgo } from './timeago.js';
 import { ICONS } from './icons.js';
 
-const LAN_HELP_URL = 'https://github.com/fleshinachair/govee2mqtt-revived/blob/main/docs/LAN.md';
+const LAN_HELP_URL = 'https://github.com/BradSimard/govee2mqtt-revived/blob/main/docs/LAN.md';
 
 // The colour of white light at a temperature, as an approximation good enough
 // for a tile

@@ -27,8 +27,13 @@ on:
 # Standalone image: tags latest, main and standalone-<release>.
 # Add-on image: the same name tagged <release> only, assembled from
 # <arch>-govee2mqtt-revived. Keep the two tag sets distinct.
+#
+# Images go to Docker Hub as gossamersolid. The DOCKERHUB_TOKEN repository
+# secret holds a Docker Hub access token with read and write access.
 env:
-  IMAGE: ghcr.io/fleshinachair/govee2mqtt-revived
+  REGISTRY_PREFIX: docker.io/gossamersolid
+  IMAGE: docker.io/gossamersolid/govee2mqtt-revived
+  DOCKERHUB_USERNAME: gossamersolid
 
 jobs:
   test:
@@ -74,13 +79,13 @@ jobs:
       - name: Build executable
         run: ./scripts/build-cross.sh ${{ matrix.platform }}
       # Log in only after repository build code has run
-      - name: Log in to the Container registry
+      - name: Log in to Docker Hub
         if: ${{ github.event_name != 'pull_request' }}
         uses: docker/login-action@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: docker.io
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Build No Push
         if: ${{ github.event_name == 'pull_request' }}
         uses: docker/build-push-action@v7
@@ -142,12 +147,12 @@ jobs:
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=standalone-${{ github.ref_name }},enable=${{ github.ref_type == 'tag' }}
-      - name: Login to GHCR
+      - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: docker.io
+          username: ${{ env.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Create manifest list and push
         working-directory: /tmp/digests
         run: |
@@ -183,7 +188,7 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
           context: addon
-          image: ghcr.io/fleshinachair/${{ matrix.arch }}-govee2mqtt-revived
+          image: ${{ env.REGISTRY_PREFIX }}/${{ matrix.arch }}-govee2mqtt-revived
           image-tags: |
             ${{ github.ref_name }}
             latest
@@ -192,15 +197,17 @@ jobs:
           cosign: "true"
           cosign-base-verify: ghcr.io/home-assistant/${{ matrix.arch }}-base-debian:bookworm
           cosign-base-identity: https://github.com/home-assistant/docker-base/.*
-          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          container-registry: docker.io
+          container-registry-username: ${{ env.DOCKERHUB_USERNAME }}
+          container-registry-password: ${{ secrets.DOCKERHUB_TOKEN }}
           build-args: |
             BUILD_FROM=ghcr.io/home-assistant/${{ matrix.arch }}-base-debian:bookworm
-            GOVEE_IMAGE=ghcr.io/fleshinachair/govee2mqtt-revived:standalone-${{ github.ref_name }}
+            GOVEE_IMAGE=${{ env.IMAGE }}:standalone-${{ github.ref_name }}
           labels: |
             io.hass.type=addon
             io.hass.name=Govee to MQTT (Revived)
             io.hass.description=Control Govee devices from Home Assistant via MQTT
-            io.hass.url=https://github.com/fleshinachair/govee2mqtt-revived
+            io.hass.url=https://github.com/BradSimard/govee2mqtt-revived
             org.opencontainers.image.title=Govee to MQTT (Revived)
             org.opencontainers.image.licenses=MIT
 
@@ -220,7 +227,10 @@ jobs:
           architectures: '["amd64", "aarch64"]'
           image-name: govee2mqtt-revived
           image-tags: ${{ github.ref_name }}
-          container-registry-password: ${{ secrets.GITHUB_TOKEN }}
+          container-registry: docker.io
+          container-registry-username: ${{ env.DOCKERHUB_USERNAME }}
+          container-registry-password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry-prefix: ${{ env.REGISTRY_PREFIX }}
 
   # Check that the add-on still builds, against the published standalone image
   test-addon:
@@ -242,22 +252,19 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Login to GHCR
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.repository_owner }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+      # Pulls the public standalone image; no login, so pull requests from
+      # forks, which get no secrets, still run
       - name: Test build the add-on
         uses: home-assistant/builder/actions/build-image@2026.06.0
         with:
           arch: ${{ matrix.arch }}
           context: addon
-          image: ghcr.io/fleshinachair/${{ matrix.arch }}-govee2mqtt-revived
+          image: ${{ env.REGISTRY_PREFIX }}/${{ matrix.arch }}-govee2mqtt-revived
           image-tags: test
           version: test
           push: "false"
           cosign: "false"
+          # Required by the action; unused, as nothing is pushed
           container-registry-password: ${{ secrets.GITHUB_TOKEN }}
           build-args: |
             BUILD_FROM=ghcr.io/home-assistant/${{ matrix.arch }}-base-debian:bookworm
