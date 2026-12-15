@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): fifty-ninth pre-release
+# Govee to MQTT (Revived): sixtieth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,19 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the fifty-ninth pre-release
+
+* **A fade carries on when a lamp is slow to answer.** On a lamp with a weak
+  Wi-Fi link, the bridge sometimes got no status reply after a brightness step
+  although the lamp had obeyed it, and "timed out waiting for status" ended the
+  fade: one never started, another stopped after its first step. A fade now
+  logs a warning and goes on with the next step. If it keeps happening, raise
+  **lan_query_attempts** in the add-on's configuration. Reported by kaisengit
+  (#44).
+
+**Not yet tried on a slow lamp.** Fades on other lamps behave as before, and a
+command that cannot be sent still ends the fade.
 
 ## New since the fifty-eighth pre-release
 

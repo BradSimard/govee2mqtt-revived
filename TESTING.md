@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the sixtieth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A lamp with a slow or weak Wi-Fi link | Fade it with a transition of 10 seconds, several times | Whether every fade runs to the end, and whether the add-on log shows "did not confirm" |
+
 New in the fifty-ninth pre-release:
 
 | You have | Try | Tell us |

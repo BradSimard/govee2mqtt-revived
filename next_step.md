@@ -37,7 +37,15 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: fifty-ninth pre-release
+## Status: sixtieth pre-release
+
+On 2026-12-15: a fade carries on when a lamp does not confirm a step in time
+(revived#44, kaisengit's slow H16B0). Waiting for kaisengit to try it, and to
+try the part lights and effect speed from the 58th and 59th.
+
+---
+
+## Earlier status: fifty-ninth pre-release
 
 On 2026-12-14: experimental part lights for the H16B0, H60B0 and H7025 from
 kaisengit's fork (revived#44), added disabled. Waiting for kaisengit to try
