@@ -211,6 +211,30 @@ impl IotClient {
         commands: Vec<String>,
     ) -> anyhow::Result<()> {
         log::trace!("send_real for {} to {commands:?}", device.device);
+        self.send_frames(device, "ptReal", commands)
+            .await
+            .context("IotClient::send_real")
+    }
+
+    /// Send frames as `multiSync`, the shape in which some appliances take
+    /// settings that `ptReal` does not reach (see [`crate::iot_fan`])
+    pub async fn send_multi_sync(
+        &self,
+        device: &DeviceEntry,
+        commands: Vec<String>,
+    ) -> anyhow::Result<()> {
+        log::trace!("send_multi_sync for {} to {commands:?}", device.device);
+        self.send_frames(device, "multiSync", commands)
+            .await
+            .context("IotClient::send_multi_sync")
+    }
+
+    async fn send_frames(
+        &self,
+        device: &DeviceEntry,
+        cmd: &str,
+        commands: Vec<String>,
+    ) -> anyhow::Result<()> {
         let device_topic = device.device_topic()?;
 
         self.client
@@ -218,7 +242,7 @@ impl IotClient {
                 device_topic,
                 serde_json::to_string(&serde_json::json!({
                     "msg": {
-                        "cmd": "ptReal",
+                        "cmd": cmd,
                         "data": {
                             "command": commands,
                         },
@@ -230,8 +254,7 @@ impl IotClient {
                 QoS::AtMostOnce,
                 false,
             )
-            .await
-            .context("IotClient::send_real")?;
+            .await?;
         Ok(())
     }
 

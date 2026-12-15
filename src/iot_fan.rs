@@ -17,19 +17,30 @@
 //!   bytes, the "oscillation block", also end each mode's settings in
 //!   `aa 05`: every capture so far had them equal. So switching oscillation
 //!   also updates the bytes the speed command copies, or the next speed
-//!   command could switch it back. The bytes after `<on>` are unknown and
-//!   copied. The command is an analogy, as for the night light:
-//!   `3a 1d <on> 01 6e 03 84 01`.
+//!   command could switch it back.
 //! * Its night light is `aa 1b 01 <on> <brightness>`, the brightness in
-//!   percent (1 and 100 seen),
-//!   in the status report and pushed as `multiSync` when it is switched in
-//!   the Govee app. That push is the new status, not the app's command, so
-//!   the command is not captured. `3a 1b 01 <on> <brightness>`, an analogy
-//!   with the speed command, did nothing on an H7105: it neither switched
-//!   the light nor changed its brightness. The command is now `33 1b 01 <on>
-//!   <brightness>`, following the H7160 humidifier, whose night light
-//!   reports as `aa 1b` and is set with `33 1b` (see [`crate::ble`]). `33` is
-//!   the prefix Govee uses for most settings.
+//!   percent (1 and 100 seen), in the status report and pushed as
+//!   `multiSync` when it is switched in the Govee app.
+//!
+//! The night light and oscillation commands were not captured here. Frames
+//! guessed from the status reports (`3a 1b 01 <on> <brightness>` and
+//! `33 1b 01 <on> <brightness>` as `ptReal`, `3a 1d <block>` as `ptReal`)
+//! did nothing on an H7105. The commands below are homebridge-govee's
+//! (`lib/device/fan-H7105.js`, homebridge-plugins/homebridge-govee#1339);
+//! lasswellt/govee-homeassistant#176 confirmed the oscillation ones on an
+//! H7107:
+//!
+//! * Night light on or off: `3a 1b 01 01 <on>`, as `multiSync`.
+//! * Night light brightness: `3a 1b 01 02 <percent>`, as `multiSync`.
+//! * Oscillation: `33 1d <on>` as `ptReal`, and the same with `3a` as
+//!   `multiSync`. Switching on adds the four bytes after `<on>` from the
+//!   status report. Switching off adds nothing: an off command with them
+//!   left an H7105 oscillating (homebridge-plugins/homebridge-govee#1334).
+//!
+//! The fan may push those `3a` commands back, so the night light and
+//! oscillation are read from `aa` status frames only: `3a 1d 00` with
+//! nothing after it would otherwise replace the block the speed command
+//! copies.
 
 use crate::ble::Base64HexBytes;
 
@@ -40,13 +51,9 @@ pub const SPEED_MODE: u8 = 1;
 /// until the fan has reported its own.
 pub const DEFAULT_SPEED_TAIL: [u8; 6] = [0x00, 0x01, 0x6e, 0x03, 0x84, 0x01];
 
-/// The night light brightness the H7105 reported. Used until the fan has
-/// reported its own.
-pub const DEFAULT_NIGHT_LIGHT_BRIGHTNESS: u8 = 0x64;
-
 const STATUS: u8 = 0xaa;
 const COMMAND: u8 = 0x3a;
-/// The prefix of the night light command
+/// The prefix of the `ptReal` oscillation command
 const SET: u8 = 0x33;
 const FRAME_LEN: usize = 20;
 
@@ -61,9 +68,9 @@ pub enum IotFanFrame {
         tail: [u8; 6],
         commanded: bool,
     },
-    /// `aa 1b 01 <on> <brightness>`, or the `33 1b 01` command.
+    /// `aa 1b 01 <on> <brightness>`, from a status report.
     NightLight { on: bool, brightness: u8 },
-    /// `aa 1d <oscillation block>`, or the `3a 1d` command. The block's first
+    /// `aa 1d <oscillation block>`, from a status report. The block's first
     /// byte is 1 when it oscillates.
     Oscillation { block: [u8; 6] },
 }
@@ -88,15 +95,13 @@ impl IotFanFrame {
                     commanded: *prefix == COMMAND,
                 })
             }
-            [STATUS | SET, 0x1b, 0x01, on @ (0 | 1), brightness, rest @ ..] if all_zero(rest) => {
+            [STATUS, 0x1b, 0x01, on @ (0 | 1), brightness, rest @ ..] if all_zero(rest) => {
                 Some(Self::NightLight {
                     on: *on == 1,
                     brightness: *brightness,
                 })
             }
-            [STATUS | COMMAND, 0x1d, on @ (0 | 1), b1, b2, b3, b4, b5, rest @ ..]
-                if all_zero(rest) =>
-            {
+            [STATUS, 0x1d, on @ (0 | 1), b1, b2, b3, b4, b5, rest @ ..] if all_zero(rest) => {
                 Some(Self::Oscillation {
                     block: [*on, *b1, *b2, *b3, *b4, *b5],
                 })
@@ -172,17 +177,28 @@ pub fn set_speed_command(speed: u8, tail: [u8; 6]) -> Base64HexBytes {
     Base64HexBytes::with_bytes(bytes)
 }
 
-/// The frame that switches oscillation, keeping the rest of the block.
-pub fn set_oscillation_command(on: bool, block: [u8; 6]) -> Base64HexBytes {
-    let mut bytes = vec![COMMAND, 0x1d, u8::from(on)];
-    bytes.extend_from_slice(&block[1..]);
-    Base64HexBytes::with_bytes(bytes)
+/// The two frames that switch oscillation: the one to send as `ptReal`, then
+/// the one to send as `multiSync`. Switching on carries the four bytes after
+/// `<on>` in `block`, the fan's last report; switching off carries none.
+pub fn set_oscillation_commands(on: bool, block: [u8; 6]) -> (Base64HexBytes, Base64HexBytes) {
+    let frame = |prefix: u8| {
+        let mut bytes = vec![prefix, 0x1d, u8::from(on)];
+        if on {
+            bytes.extend_from_slice(&block[1..5]);
+        }
+        Base64HexBytes::with_bytes(bytes)
+    };
+    (frame(SET), frame(COMMAND))
 }
 
-/// The frame that sets the night light: on or off, and its brightness in
-/// percent.
-pub fn set_night_light_command(on: bool, brightness: u8) -> Base64HexBytes {
-    Base64HexBytes::with_bytes(vec![SET, 0x1b, 0x01, u8::from(on), brightness])
+/// The `multiSync` frame that switches the night light on or off.
+pub fn set_night_light_power_command(on: bool) -> Base64HexBytes {
+    Base64HexBytes::with_bytes(vec![COMMAND, 0x1b, 0x01, 0x01, u8::from(on)])
+}
+
+/// The `multiSync` frame that sets the night light brightness, in percent.
+pub fn set_night_light_brightness_command(percent: u8) -> Base64HexBytes {
+    Base64HexBytes::with_bytes(vec![COMMAND, 0x1b, 0x01, 0x02, percent])
 }
 
 #[cfg(test)]
@@ -271,32 +287,37 @@ mod test {
         }
     }
 
-    /// Not captured from the app: the status frame with the `33` prefix
+    /// homebridge-govee's frames
     #[test]
-    fn builds_the_night_light_command() {
+    fn builds_the_night_light_commands() {
         assert_eq!(
-            set_night_light_command(true, 0x64).as_bytes(),
-            bytes("33 1b 01 01 64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4c").as_slice()
+            set_night_light_power_command(true).as_bytes(),
+            bytes("3a 1b 01 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 20").as_slice()
         );
         assert_eq!(
-            set_night_light_command(false, 0x64).as_bytes(),
-            bytes("33 1b 01 00 64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4d").as_slice()
+            set_night_light_power_command(false).as_bytes(),
+            bytes("3a 1b 01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 21").as_slice()
+        );
+        assert_eq!(
+            set_night_light_brightness_command(40).as_bytes(),
+            bytes("3a 1b 01 02 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0a").as_slice()
         );
     }
 
-    /// The bridge shows the command's effect before the fan reports it, so
-    /// the frame it sends must read back as the same night light
+    /// Commands the fan may push back are not read as its status: these
+    /// would read as a lit night light at 0%, and as an oscillation block of
+    /// zeros that the next speed command would copy
     #[test]
-    fn reads_back_the_night_light_command() {
-        for on in [true, false] {
-            assert_eq!(
-                IotFanFrame::parse(set_night_light_command(on, 40).as_bytes(), 12),
-                Some(IotFanFrame::NightLight { on, brightness: 40 })
-            );
+    fn ignores_echoed_commands() {
+        for frame in [
+            set_night_light_power_command(true),
+            set_night_light_brightness_command(40),
+            set_oscillation_commands(false, DEFAULT_SPEED_TAIL).0,
+            set_oscillation_commands(false, DEFAULT_SPEED_TAIL).1,
+            set_oscillation_commands(true, DEFAULT_SPEED_TAIL).1,
+        ] {
+            assert_eq!(IotFanFrame::parse(frame.as_bytes(), 12), None, "{frame:?}");
         }
-        // The old guess is not taken as a night light change
-        let old = "3a 1b 01 00 64 00 00 00 00 00 00 00 00 00 00 00 00 00 00 44";
-        assert_eq!(IotFanFrame::parse(&bytes(old), 12), None);
     }
 
     #[test]
@@ -329,16 +350,27 @@ mod test {
         );
     }
 
-    /// Not captured from the app: the status frame with the command prefix
+    /// homebridge-govee's frames. Off is byte for byte the frame
+    /// lasswellt/govee-homeassistant#176 confirmed on an H7107
     #[test]
-    fn builds_the_oscillation_command() {
+    fn builds_the_oscillation_commands() {
+        let (pt_real, multi_sync) = set_oscillation_commands(true, DEFAULT_SPEED_TAIL);
         assert_eq!(
-            set_oscillation_command(true, DEFAULT_SPEED_TAIL).as_bytes(),
-            bytes("3a 1d 01 01 6e 03 84 01 00 00 00 00 00 00 00 00 00 00 00 cf").as_slice()
+            pt_real.as_bytes(),
+            bytes("33 1d 01 01 6e 03 84 00 00 00 00 00 00 00 00 00 00 00 00 c7").as_slice()
         );
         assert_eq!(
-            set_oscillation_command(false, DEFAULT_SPEED_TAIL).as_bytes(),
-            bytes("3a 1d 00 01 6e 03 84 01 00 00 00 00 00 00 00 00 00 00 00 ce").as_slice()
+            multi_sync.as_bytes(),
+            bytes("3a 1d 01 01 6e 03 84 00 00 00 00 00 00 00 00 00 00 00 00 ce").as_slice()
+        );
+        let (pt_real, multi_sync) = set_oscillation_commands(false, DEFAULT_SPEED_TAIL);
+        assert_eq!(
+            pt_real.base64(),
+            vec!["Mx0AAAAAAAAAAAAAAAAAAAAAAC4=".to_string()]
+        );
+        assert_eq!(
+            multi_sync.as_bytes(),
+            bytes("3a 1d 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 27").as_slice()
         );
     }
 

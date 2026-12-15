@@ -6,7 +6,7 @@ use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
 use crate::hass_mqtt::command_routes::{instantiate_route, FAN_NIGHT_LIGHT_COMMAND_ROUTE};
 use crate::hass_mqtt::instance::EntityInstance;
 use crate::hass_mqtt::light::LightConfig;
-use crate::iot_fan::{IotFanState, DEFAULT_NIGHT_LIGHT_BRIGHTNESS};
+use crate::iot_fan::IotFanState;
 use crate::service::device::Device as ServiceDevice;
 use crate::service::hass::{availability_topic, topic_safe_id, HassClient, IdParameter};
 use crate::service::state::StateHandle;
@@ -22,25 +22,13 @@ pub struct NightLightCommand {
     pub brightness: Option<u8>,
 }
 
-/// What to send for a command: on or off, and the brightness. Turning it on
-/// or off keeps the brightness the fan reported.
-pub fn plan_night_light(
-    command: &NightLightCommand,
-    fan: &IotFanState,
-) -> anyhow::Result<(bool, u8)> {
-    let current = fan
-        .night_light_brightness
-        .filter(|b| *b > 0)
-        .unwrap_or(DEFAULT_NIGHT_LIGHT_BRIGHTNESS);
+/// What to send for a command: on or off, and a brightness when Home
+/// Assistant gave one. The fan sets them with separate frames, so on or off
+/// alone leaves the brightness as it is.
+pub fn plan_night_light(command: &NightLightCommand) -> anyhow::Result<(bool, Option<u8>)> {
     match command.state.as_str() {
-        "OFF" => Ok((false, current)),
-        "ON" => Ok((
-            true,
-            command
-                .brightness
-                .map(|b| b.clamp(1, 100))
-                .unwrap_or(current),
-        )),
+        "OFF" => Ok((false, None)),
+        "ON" => Ok((true, command.brightness.map(|b| b.clamp(1, 100)))),
         other => bail!("unsupported night light state {other:?}"),
     }
 }
@@ -147,7 +135,7 @@ pub async fn mqtt_fan_night_light_command(
     let command: NightLightCommand = crate::platform_api::from_json(&payload)
         .with_context(|| format!("night light command for {device}"))?;
     log::info!("Night light command for {device}: {payload}");
-    let (on, brightness) = plan_night_light(&command, &device.iot_fan)?;
+    let (on, brightness) = plan_night_light(&command)?;
     state.iot_fan_set_night_light(&device, on, brightness).await
 }
 
@@ -172,35 +160,29 @@ mod test {
 
     #[test]
     fn plans_commands() {
-        let dim = fan(Some(true), Some(1));
         assert_eq!(
-            plan_night_light(&command("ON", Some(50)), &dim).unwrap(),
-            (true, 50)
+            plan_night_light(&command("ON", Some(50))).unwrap(),
+            (true, Some(50))
         );
-        // On or off alone keeps the reported brightness
+        // On or off alone leaves the brightness alone
         assert_eq!(
-            plan_night_light(&command("ON", None), &dim).unwrap(),
-            (true, 1)
+            plan_night_light(&command("ON", None)).unwrap(),
+            (true, None)
         );
         assert_eq!(
-            plan_night_light(&command("OFF", None), &dim).unwrap(),
-            (false, 1)
+            plan_night_light(&command("OFF", None)).unwrap(),
+            (false, None)
         );
         // Out of range from Home Assistant
         assert_eq!(
-            plan_night_light(&command("ON", Some(0)), &dim).unwrap(),
-            (true, 1)
+            plan_night_light(&command("ON", Some(0))).unwrap(),
+            (true, Some(1))
         );
         assert_eq!(
-            plan_night_light(&command("ON", Some(255)), &dim).unwrap(),
-            (true, 100)
+            plan_night_light(&command("ON", Some(255))).unwrap(),
+            (true, Some(100))
         );
-        // Not reported yet
-        assert_eq!(
-            plan_night_light(&command("ON", None), &fan(None, None)).unwrap(),
-            (true, DEFAULT_NIGHT_LIGHT_BRIGHTNESS)
-        );
-        assert!(plan_night_light(&command("TOGGLE", None), &dim).is_err());
+        assert!(plan_night_light(&command("TOGGLE", None)).is_err());
     }
 
     #[test]
