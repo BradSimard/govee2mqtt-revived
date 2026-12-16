@@ -1,5 +1,11 @@
 # Changelog
 
+## Sixty-third pre-release
+
+- H60B0 part lights show which light the lamp switches off when a third is switched on
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Sixty-second pre-release
 
 - H60B0 part lights follow a white for the whole lamp; FAQ notes on the H60B0 and H16B0 parts

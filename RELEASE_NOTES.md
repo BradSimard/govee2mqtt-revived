@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): sixty-second pre-release
+# Govee to MQTT (Revived): sixty-third pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,18 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the sixty-second pre-release
+
+* **The H60B0's part lights show which one the lamp switches off.** The lamp
+  never lights all three at once: switching on the Lower Light as the third
+  switches the Ripple Light off, and switching on either of the others switches
+  the Lower Light off. The bridge assumed that the Ripple and Lower Light could
+  never be on together, so it showed the wrong ones as on. kaisengit found the
+  rule by trying all six orders on their lamp (#44).
+
+**Not yet tried with this code** on the H60B0 itself. Other models are
+unaffected.
 
 ## New since the sixty-first pre-release
 

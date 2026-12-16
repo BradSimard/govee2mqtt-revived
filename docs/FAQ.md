@@ -111,9 +111,10 @@ you use one.
   for. A change made to the whole lamp, or in the Govee app, is not reflected.
 * An H7025 bulb has no off switch: "off" dims it to 1%, and it stays dim until
   you switch that bulb on again.
-* The H60B0 does not light all three of its lights at once. Switching a third
-  one on can switch another one off, and the bridge may then show the wrong
-  one as on. Setting a white for the whole lamp lights the Lower Light alone.
+* The H60B0 does not light all three of its lights at once. Switching on the
+  Lower Light as the third switches the Ripple Light off, and switching on
+  either of the others switches the Lower Light off. Setting a white for the
+  whole lamp lights the Lower Light alone.
 * On the H16B0, the top section of the Bar takes the colour of the Upper Ring
   while the lamp's own Gradient setting is on, so the Bar covers its whole
   length only with Gradient off. The Govee app does the same.

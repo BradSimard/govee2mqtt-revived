@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the sixty-third pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| An H60B0 with its part lights enabled | Switch two of its lights on, then the third | Whether the light that goes off on the lamp is the one Home Assistant shows off |
+
 New in the sixty-second pre-release:
 
 | You have | Try | Tell us |
