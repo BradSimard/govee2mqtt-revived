@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): sixty-third pre-release
+# Govee to MQTT (Revived): sixty-fourth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,17 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the sixty-third pre-release
+
+* **A Gradient switch for the H16B0.** An H16B0 on the LAN gets the **Gradient
+  Toggle** that the H2800 has. While the lamp's Gradient setting is on, the top
+  section of its Bar takes the Upper Ring's colour; switch it off and the Bar
+  covers its whole length. The lamp does not report the setting over the LAN, so
+  the switch shows as unknown until you use it. From kaisengit (#52).
+
+**Not yet tried with this code** on the H16B0 itself; kaisengit tried the
+command on their own lamp. Other models are unaffected.
 
 ## New since the sixty-second pre-release
 

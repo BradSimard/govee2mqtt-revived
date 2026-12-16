@@ -1,5 +1,11 @@
 # Changelog
 
+## Sixty-fourth pre-release
+
+- Gradient switch for the H16B0, over the LAN
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Sixty-third pre-release
 
 - H60B0 part lights show which light the lamp switches off when a third is switched on

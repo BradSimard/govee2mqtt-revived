@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the sixty-fourth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| An H16B0 on the LAN | Set the Bar and the Upper Ring to different colours, then switch Gradient Toggle off and on | Whether the top of the Bar takes the Bar's colour with it off and the ring's with it on |
+
 New in the sixty-third pre-release:
 
 | You have | Try | Tell us |

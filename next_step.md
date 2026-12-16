@@ -37,7 +37,16 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: sixty-third pre-release
+## Status: sixty-fourth pre-release
+
+On 2026-12-16: H16B0 Gradient switch from kaisengit (fork #52), merged as
+submitted. Their next pull requests are expected one at a time: Vibrant, the 17
+H16B0 segments, ripple flow rate. Open: issue 51 waiting for konigjanos; issue
+45 waiting for the raw leak event.
+
+---
+
+## Earlier status: sixty-third pre-release
 
 On 2026-12-16: H60B0 part lights follow the lamp's rule for a third light, from
 kaisengit's six-order test (fork #44). kaisengit is preparing pull requests one
