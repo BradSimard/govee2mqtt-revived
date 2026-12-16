@@ -1002,7 +1002,7 @@ impl State {
         device: &Device,
         on: bool,
     ) -> anyhow::Result<()> {
-        if device.supports_zone_toggles() {
+        if device.supports_gradient_toggle() {
             if let Ok(command) =
                 Base64HexBytes::encode_for_sku(&device.sku, &crate::ble::SetGradientToggle { on })
             {

@@ -952,6 +952,12 @@ impl Device {
         resolve_quirk(&self.sku).is_some_and(|quirk| quirk.zone_toggles)
     }
 
+    /// The gradient switch goes with the zone switches, and is also offered
+    /// alone for the lamps that `lamp_parts` lists
+    pub fn supports_gradient_toggle(&self) -> bool {
+        self.supports_zone_toggles() || crate::lamp_parts::has_gradient_switch(&self.sku)
+    }
+
     pub fn supports_hardware_settings(&self) -> bool {
         resolve_quirk(&self.sku).is_some_and(|quirk| quirk.hardware_settings)
     }

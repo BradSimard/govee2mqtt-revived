@@ -158,6 +158,15 @@ pub fn parts(sku: &str) -> &'static [Part] {
     }
 }
 
+/// Whether the lamp has the app's "Gradient" setting as a switch of its own
+/// (`33 a3 <on>`). On the H16B0 it decides how the parts meet: while it is on,
+/// the topmost section of the bar shows the colour of the upper ring, so the
+/// Bar only covers the whole bar while it is off. The Govee app behaves the
+/// same. The lamp does not report the setting over LAN.
+pub fn has_gradient_switch(sku: &str) -> bool {
+    sku == "H16B0"
+}
+
 pub fn part(sku: &str, slug: &str) -> Option<&'static Part> {
     parts(sku).iter().find(|part| part.slug == slug)
 }

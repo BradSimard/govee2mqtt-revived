@@ -117,7 +117,9 @@ you use one.
   whole lamp lights the Lower Light alone.
 * On the H16B0, the top section of the Bar takes the colour of the Upper Ring
   while the lamp's own Gradient setting is on, so the Bar covers its whole
-  length only with Gradient off. The Govee app does the same.
+  length only with Gradient off. The Govee app does the same. The **Gradient
+  Toggle** switch of the lamp sets it; the lamp does not report the setting
+  over the LAN, so the switch shows as unknown until you use it.
 
 The packets were worked out by kaisengit on their own lamps. Other models are
 not offered, as a wrong packet can leave a lamp dark; if you have one and would

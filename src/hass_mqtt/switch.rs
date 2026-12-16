@@ -115,21 +115,26 @@ impl CapabilitySwitch {
             .map(|zone| zone.instance())
             .chain(std::iter::once(GRADIENT_TOGGLE_INSTANCE))
         {
-            let advertised = device.http_device_info.as_ref().is_some_and(|info| {
-                info.capabilities.iter().any(|cap| {
-                    matches!(
-                        cap.kind,
-                        DeviceCapabilityKind::Toggle | DeviceCapabilityKind::OnOff
-                    ) && cap.instance == instance
-                })
-            });
-            if !advertised {
+            if !advertises_toggle(device, instance) {
                 switches.push(
                     Self::new(device, state, &DeviceCapability::synthetic_toggle(instance)).await?,
                 );
             }
         }
         Ok(switches)
+    }
+
+    /// The gradient switch alone, for a lamp that has no zone switches. None
+    /// when the Platform API already advertises it, as that adds the entity.
+    pub async fn unadvertised_gradient_toggle(
+        device: &ServiceDevice,
+        state: &StateHandle,
+    ) -> anyhow::Result<Option<Self>> {
+        if advertises_toggle(device, GRADIENT_TOGGLE_INSTANCE) {
+            return Ok(None);
+        }
+        let toggle = DeviceCapability::synthetic_toggle(GRADIENT_TOGGLE_INSTANCE);
+        Ok(Some(Self::new(device, state, &toggle).await?))
     }
 
     pub async fn button_indicator(
@@ -236,6 +241,18 @@ impl EntityInstance for CapabilitySwitch {
         );
         Ok(())
     }
+}
+
+/// Whether the Platform API lists this switch for the device
+fn advertises_toggle(device: &ServiceDevice, instance: &str) -> bool {
+    device.http_device_info.as_ref().is_some_and(|info| {
+        info.capabilities.iter().any(|cap| {
+            matches!(
+                cap.kind,
+                DeviceCapabilityKind::Toggle | DeviceCapabilityKind::OnOff
+            ) && cap.instance == instance
+        })
+    })
 }
 
 fn cached_toggle_state(device: &ServiceDevice, instance: &str) -> Option<bool> {

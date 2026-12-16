@@ -373,8 +373,10 @@ impl PacketManager {
             desk,
         ));
 
+        // The H16B0 takes the same frame (tried by kaisengit over LAN,
+        // fleshinachair/govee2mqtt-revived#44)
         all_codecs.push(packet!(
-            &["H2800"],
+            &["H2800", "H16B0"],
             SetGradientToggle,
             SetGradientToggle,
             0x33,
@@ -3753,6 +3755,18 @@ a3 ff 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 5c
                 desk: false,
             })
         );
+
+        // The H16B0 takes the gradient write of the H2800
+        for on in [true, false] {
+            assert_eq!(
+                Base64HexBytes::encode_for_sku("H16B0", &SetGradientToggle { on })
+                    .unwrap()
+                    .base64(),
+                Base64HexBytes::encode_for_sku("H2800", &SetGradientToggle { on })
+                    .unwrap()
+                    .base64(),
+            );
+        }
 
         // Gradient write (`33 a3 <on>`) and status (`aa 05 15 <on> <kelvin>` / `aa a3 <on>`)
         let grad_on = Base64HexBytes::encode_for_sku("H2800", &SetGradientToggle { on: true })

@@ -313,6 +313,13 @@ pub async fn enumerate_entities_for_device(
         for part in crate::lamp_parts::parts(&d.sku) {
             entities.add(LampPartLight::for_device(d, state, part)?);
         }
+        // The gradient setting changes what the parts cover. Lamps with zone
+        // switches already got theirs above.
+        if crate::lamp_parts::has_gradient_switch(&d.sku) && !d.supports_zone_toggles() {
+            if let Some(switch) = CapabilitySwitch::unadvertised_gradient_toggle(d, state).await? {
+                entities.add(switch);
+            }
+        }
     }
 
     // Lights for the zones themselves. Their frames only go out over LAN.
@@ -898,6 +905,37 @@ mod test {
         assert_eq!(ids("H60B0", false).await, 0);
         assert_eq!(ids("H6062", true).await, 0);
         assert_eq!(ids("H2800", true).await, 0);
+    }
+
+    /// The H16B0 gets the gradient switch alone, over LAN only; the H2800
+    /// keeps the one that comes with its zone switches
+    #[tokio::test]
+    async fn gradient_switch_for_the_h16b0() {
+        let count = |sku: &'static str, lan: bool| async move {
+            let mut device = ServiceDevice::new(sku, DEVICE_ID);
+            if lan {
+                device.set_lan_device(crate::lan_api::LanDevice {
+                    ip: "127.0.0.1".parse().unwrap(),
+                    device: DEVICE_ID.to_string(),
+                    sku: sku.to_string(),
+                    ble_version_hard: String::new(),
+                    ble_version_soft: String::new(),
+                    wifi_version_hard: String::new(),
+                    wifi_version_soft: String::new(),
+                });
+            }
+            let entities = enumerate_for_device(&device).await;
+            let ids = entities.unique_ids();
+            ids.iter()
+                .filter(|id| id.ends_with("-gradientToggle"))
+                .count()
+        };
+
+        assert_eq!(count("H16B0", true).await, 1);
+        assert_eq!(count("H16B0", false).await, 0);
+        assert_eq!(count("H60B0", true).await, 0);
+        assert_eq!(count("H7025", true).await, 0);
+        assert_eq!(count("H2800", true).await, 1);
     }
 
     #[tokio::test]
