@@ -42,8 +42,9 @@ pub struct Part {
     pub control: Control,
     /// The number `33 30` switches it by
     pub power: Option<u8>,
-    /// The lamp switches this part off when this one is switched on
-    pub excludes: Option<&'static str>,
+    /// The part that the lamp switches off when this one is switched on while
+    /// all the others are on
+    pub displaces: Option<&'static str>,
     /// The lamp switches this part along with this one, so it has to be put
     /// back
     pub restores: Option<&'static str>,
@@ -57,13 +58,15 @@ const fn source(source: u8, mask: Option<u16>, white_only: bool) -> Control {
     }
 }
 
+/// Never lit all at once: switching on the third switches one of the other two
+/// off, and never the side light
 const H60B0: &[Part] = &[
     Part {
         slug: "ripple",
         name: "Ripple Light",
         control: source(1, None, false),
         power: Some(1),
-        excludes: Some("lower"),
+        displaces: Some("lower"),
         restores: None,
     },
     Part {
@@ -71,7 +74,7 @@ const H60B0: &[Part] = &[
         name: "Side Light",
         control: source(2, Some(0x00ff), false),
         power: Some(2),
-        excludes: None,
+        displaces: Some("lower"),
         restores: None,
     },
     Part {
@@ -79,7 +82,7 @@ const H60B0: &[Part] = &[
         name: "Lower Light",
         control: source(3, None, true),
         power: Some(3),
-        excludes: Some("ripple"),
+        displaces: Some("ripple"),
         restores: None,
     },
 ];
@@ -95,7 +98,7 @@ const H16B0: &[Part] = &[
         name: "Bar",
         control: segments(0x0000ff, true),
         power: Some(0),
-        excludes: None,
+        displaces: None,
         restores: None,
     },
     Part {
@@ -103,7 +106,7 @@ const H16B0: &[Part] = &[
         name: "Upper Ring",
         control: segments(0x000f00, true),
         power: Some(1),
-        excludes: None,
+        displaces: None,
         restores: Some("lower"),
     },
     Part {
@@ -111,7 +114,7 @@ const H16B0: &[Part] = &[
         name: "Lower Ring",
         control: segments(0x01f000, true),
         power: Some(2),
-        excludes: None,
+        displaces: None,
         restores: None,
     },
 ];
@@ -122,7 +125,7 @@ const fn bulb(number: u32, slug: &'static str, name: &'static str) -> Part {
         name,
         control: segments(1 << (number - 1), false),
         power: None,
-        excludes: None,
+        displaces: None,
         restores: None,
     }
 }
@@ -348,10 +351,15 @@ pub fn plan(
     }
 
     plan.changes.push((part.slug, state));
-    if let Some(excluded) = part.excludes.and_then(|slug| self::part(sku, slug)) {
-        let mut other = known(excluded.slug).unwrap_or_default();
-        other.on = false;
-        plan.changes.push((excluded.slug, other));
+    if let Some(displaced) = part.displaces.and_then(|slug| self::part(sku, slug)) {
+        let others_on = parts(sku)
+            .iter()
+            .filter(|other| other.slug != part.slug)
+            .all(|other| known(other.slug).is_some_and(|state| state.on));
+        if let Some(mut other) = known(displaced.slug).filter(|_| others_on) {
+            other.on = false;
+            plan.changes.push((displaced.slug, other));
+        }
     }
     plan
 }
@@ -583,12 +591,55 @@ mod tests {
         }
     }
 
+    /// The H60B0's lights that are believed to be on after switching the given
+    /// ones on, one at a time, starting from all off
+    fn lit_after(order: &[&str]) -> Vec<&'static str> {
+        let mut states: std::collections::HashMap<&str, PartState> = parts("H60B0")
+            .iter()
+            .map(|part| (part.slug, PartState::default()))
+            .collect();
+        for slug in order {
+            let spec = part("H60B0", slug).unwrap();
+            let changes = plan("H60B0", spec, |s| states.get(s).copied(), on()).changes;
+            states.extend(changes);
+        }
+        parts("H60B0")
+            .iter()
+            .map(|part| part.slug)
+            .filter(|slug| states.get(slug).is_some_and(|state| state.on))
+            .collect()
+    }
+
+    /// All six orders, as kaisengit saw them on their lamp (revived#44)
     #[test]
-    fn parts_that_exclude_each_other() {
+    fn a_third_h60b0_light_switches_another_off() {
+        for (order, lit) in [
+            (["ripple", "side", "lower"], ["side", "lower"]),
+            (["ripple", "lower", "side"], ["ripple", "side"]),
+            (["side", "ripple", "lower"], ["side", "lower"]),
+            (["side", "lower", "ripple"], ["ripple", "side"]),
+            (["lower", "ripple", "side"], ["ripple", "side"]),
+            (["lower", "side", "ripple"], ["ripple", "side"]),
+        ] {
+            assert_eq!(lit_after(&order), lit, "{order:?}");
+        }
+    }
+
+    #[test]
+    fn two_h60b0_lights_stay_on_together() {
+        assert_eq!(lit_after(&["lower", "ripple"]), ["ripple", "lower"]);
+        assert_eq!(lit_after(&["ripple", "lower"]), ["ripple", "lower"]);
+        assert_eq!(lit_after(&["side", "lower"]), ["side", "lower"]);
+        assert_eq!(lit_after(&["side", "ripple"]), ["ripple", "side"]);
+    }
+
+    /// After a restart nothing is known, so nothing is claimed to be off
+    #[test]
+    fn an_unknown_part_is_not_switched_off() {
         let ripple = part("H60B0", "ripple").unwrap();
         let changed = plan("H60B0", ripple, |_| None, on()).changes;
-        let on_off: Vec<(&str, bool)> = changed.iter().map(|(s, state)| (*s, state.on)).collect();
-        assert_eq!(on_off, [("ripple", true), ("lower", false)]);
+        let slugs: Vec<&str> = changed.iter().map(|(slug, _)| *slug).collect();
+        assert_eq!(slugs, ["ripple"]);
     }
 
     #[test]
