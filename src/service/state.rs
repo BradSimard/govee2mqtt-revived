@@ -17,6 +17,7 @@ use crate::service::device::{Device, GroupLight};
 use crate::service::hass::{topic_safe_id, HassClient};
 use crate::service::iot::IotClient;
 use crate::service::poll_backoff::PollBackoff;
+use crate::service::segment_batch::{plan_requests, SegmentRequest, SegmentWish};
 use crate::temperature::{TemperatureScale, TemperatureValue};
 use crate::undoc_api::{DeviceEntry, GoveeUndocumentedApi, LightEffectCategory, LightEffectEntry};
 use anyhow::Context;
@@ -52,8 +53,21 @@ pub struct SceneCatalogEntry {
     pub hint: Option<String>,
 }
 
+/// How long segment commands for one device are gathered before they are
+/// sent through Govee's cloud together. Home Assistant sends the commands for
+/// a whole light a few milliseconds apart.
+const SEGMENT_BATCH_WINDOW: Duration = Duration::from_millis(150);
+
+/// A segment command waiting to be sent, and where to tell its sender how it
+/// went
+struct PendingSegment {
+    wish: SegmentWish,
+    done: tokio::sync::oneshot::Sender<Result<(), String>>,
+}
+
 #[derive(Default)]
 pub struct State {
+    pending_segments: Mutex<HashMap<String, Vec<PendingSegment>>>,
     devices_by_id: Mutex<HashMap<String, Device>>,
     semaphore_by_id: Mutex<HashMap<String, Arc<Semaphore>>>,
     control_generation_by_id: Mutex<HashMap<String, u64>>,
@@ -1711,6 +1725,142 @@ impl State {
         }
 
         anyhow::bail!("Unable to control segment {segment} brightness for {device}");
+    }
+
+    /// Sets one segment's colour (and brightness, if given) through Govee's
+    /// cloud, together with the other segment commands for the same device that
+    /// arrive within a moment. Returns when they have been sent, with the
+    /// error for this segment if its request failed.
+    pub async fn batch_cloud_segment(
+        self: &Arc<Self>,
+        device_id: &str,
+        wish: SegmentWish,
+    ) -> anyhow::Result<()> {
+        let (done, outcome) = tokio::sync::oneshot::channel();
+        let first = {
+            let mut pending = self.pending_segments.lock().await;
+            let waiting = pending.entry(device_id.to_string()).or_default();
+            waiting.push(PendingSegment { wish, done });
+            waiting.len() == 1
+        };
+        if first {
+            // Its own task, so that the batch is still sent if the command
+            // that started it is dropped
+            let state = self.clone();
+            let id = device_id.to_string();
+            tokio::spawn(async move {
+                sleep(SEGMENT_BATCH_WINDOW).await;
+                state.send_pending_segments(&id).await;
+            });
+        }
+        match outcome.await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(message)) => Err(anyhow::anyhow!(message)),
+            Err(_) => Err(anyhow::anyhow!("the segment command was dropped")),
+        }
+    }
+
+    async fn send_pending_segments(self: &Arc<Self>, device_id: &str) {
+        let batch = self
+            .pending_segments
+            .lock()
+            .await
+            .remove(device_id)
+            .unwrap_or_default();
+        let wishes: Vec<SegmentWish> = batch.iter().map(|pending| pending.wish).collect();
+        let failed = self.send_segment_wishes(device_id, &wishes).await;
+        for pending in batch {
+            let outcome = match failed.get(&pending.wish.segment) {
+                Some(message) => Err(message.clone()),
+                None => Ok(()),
+            };
+            // The sender may have gone away; the segments were sent anyway
+            let _ = pending.done.send(outcome);
+        }
+    }
+
+    /// Sends `wishes` in as few cloud requests as Govee allows. Returns the
+    /// error for each segment whose request failed.
+    async fn send_segment_wishes(
+        self: &Arc<Self>,
+        device_id: &str,
+        wishes: &[SegmentWish],
+    ) -> HashMap<u32, String> {
+        let mut failed: HashMap<u32, String> = HashMap::new();
+        let fail_all = |failed: &mut HashMap<u32, String>, message: String| {
+            for wish in wishes {
+                failed.insert(wish.segment, message.clone());
+            }
+        };
+
+        let device = match self
+            .resolve_device_for_control_without_poll(device_id)
+            .await
+        {
+            Ok(device) => device,
+            Err(err) => {
+                fail_all(&mut failed, format!("{err:#}"));
+                return failed;
+            }
+        };
+        let (Some(client), Some(info)) =
+            (self.get_platform_client().await, &device.http_device_info)
+        else {
+            fail_all(
+                &mut failed,
+                format!("Unable to control the segments of {device}"),
+            );
+            return failed;
+        };
+
+        let requests = plan_requests(
+            wishes,
+            info.segments_per_request("segmentedColorRgb"),
+            info.segments_per_request("segmentedBrightness"),
+        );
+        let mut recoloured: Vec<u32> = vec![];
+        for request in &requests {
+            let sent = match request {
+                SegmentRequest::Colour { segments, rgb } => {
+                    log::info!("Using Platform API to set {device} segments {segments:?} color");
+                    client
+                        .set_segments_rgb(info, segments, rgb.0, rgb.1, rgb.2)
+                        .await
+                }
+                SegmentRequest::Brightness { segments, percent } => {
+                    log::info!(
+                        "Using Platform API to set {device} segments {segments:?} brightness"
+                    );
+                    client
+                        .set_segments_brightness(info, segments, *percent)
+                        .await
+                }
+            };
+            match sent {
+                Ok(_) => {
+                    if matches!(request, SegmentRequest::Colour { .. }) {
+                        recoloured.extend_from_slice(request.segments());
+                    }
+                }
+                Err(err) => {
+                    log::error!(
+                        "Unable to set {device} segments {:?}: {err:#}",
+                        request.segments()
+                    );
+                    for segment in request.segments() {
+                        failed.entry(*segment).or_insert_with(|| format!("{err:#}"));
+                    }
+                }
+            }
+        }
+
+        // A solid per-segment color ends any scene the bridge had applied
+        if !recoloured.is_empty() {
+            self.device_mut(&device.sku, &device.id)
+                .await
+                .set_active_scene(None);
+        }
+        failed
     }
 
     /// Real white on whole groups (H706 family), over LAN.
@@ -5757,5 +5907,61 @@ mod tests {
                 .radar_config_refresh_due(),
             "fresh IoT readback must skip redundant 2 s waits on subsequent motion edits"
         );
+    }
+
+    /// Segment commands that arrive together are sent as one batch, and each
+    /// of them hears how the batch went. With no cloud client there is nothing
+    /// to send through, so every one of them gets the error, and none is left
+    /// waiting.
+    #[tokio::test]
+    async fn segment_commands_that_arrive_together_all_hear_the_outcome() {
+        const ID: &str = "AA:BB:CC:DD:EE:FF:60:A1";
+        let state: StateHandle = Arc::new(State::new());
+        drop(state.device_mut("H60A1", ID).await);
+
+        let wish = |segment| SegmentWish {
+            segment,
+            rgb: (255, 0, 0),
+            brightness: None,
+        };
+        let results = tokio::time::timeout(Duration::from_secs(5), async {
+            tokio::join!(
+                state.batch_cloud_segment(ID, wish(0)),
+                state.batch_cloud_segment(ID, wish(1)),
+                state.batch_cloud_segment(ID, wish(2)),
+            )
+        })
+        .await
+        .expect("no command may be left waiting");
+
+        for result in [results.0, results.1, results.2] {
+            let message = format!("{:#}", result.unwrap_err());
+            assert!(
+                message.contains("Unable to control the segments"),
+                "unexpected error: {message}"
+            );
+        }
+        assert!(
+            state.pending_segments.lock().await.is_empty(),
+            "the batch is cleared once sent"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_segment_command_for_an_unknown_device_gets_an_error() {
+        let state: StateHandle = Arc::new(State::new());
+        let wish = SegmentWish {
+            segment: 0,
+            rgb: (0, 0, 0),
+            brightness: Some(10),
+        };
+        let result = tokio::time::timeout(
+            Duration::from_secs(5),
+            state.batch_cloud_segment("no-such-device", wish),
+        )
+        .await
+        .expect("the command may not be left waiting");
+        assert!(result.is_err());
+        assert!(state.pending_segments.lock().await.is_empty());
     }
 }

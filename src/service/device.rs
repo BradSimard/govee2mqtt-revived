@@ -2040,6 +2040,12 @@ impl Device {
             })
     }
 
+    /// A segment colour for this device goes through Govee's cloud, where
+    /// several segments can share a request
+    pub fn sends_segments_through_cloud(&self) -> bool {
+        !self.supports_local_segments() && self.http_device_info.is_some()
+    }
+
     pub fn supports_local_segments(&self) -> bool {
         self.lan_device.is_some() && self.local_segment_protocol().is_some()
     }

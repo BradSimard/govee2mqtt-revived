@@ -25,6 +25,7 @@ use crate::service::coordinator::Coordinator;
 use crate::service::device::{Device as ServiceDevice, DeviceState, EnergyCounterState};
 use crate::service::platform_mqtt::{classify_ca, system_ca_location, CaLocation};
 use crate::service::quirks::Quirk;
+use crate::service::segment_batch::SegmentWish;
 use crate::service::state::StateHandle;
 use crate::temperature::TemperatureScale;
 use anyhow::Context;
@@ -1643,10 +1644,32 @@ async fn mqtt_light_segment_command(
     Params(IdAndSeg { id, segment }): Params<IdAndSeg>,
     State(state): State<StateHandle>,
 ) -> anyhow::Result<()> {
-    let device = state.resolve_device_for_control_without_poll(&id).await?;
     let segment: u32 = segment.parse()?;
-
     let command: HassLightCommand = from_json(&payload)?;
+
+    // A colour that goes through Govee's cloud waits a moment for the other
+    // segments of the light, so that they can share a request. That wait has
+    // to come before the device's turn to be controlled, which one command at a
+    // time would hold up the rest.
+    if let Some(color) = &command.color {
+        if let Some(device) = state.resolve_device(&id).await {
+            if device.sends_segments_through_cloud() {
+                log::info!("Command for {device} segment {segment}: {payload}");
+                return state
+                    .batch_cloud_segment(
+                        &device.id,
+                        SegmentWish {
+                            segment,
+                            rgb: (color.r, color.g, color.b),
+                            brightness: command.brightness,
+                        },
+                    )
+                    .await;
+            }
+        }
+    }
+
+    let device = state.resolve_device_for_control_without_poll(&id).await?;
     log::info!("Command for {device} segment {segment}: {payload}");
 
     if command.state == "OFF" && device.supports_local_segments() {

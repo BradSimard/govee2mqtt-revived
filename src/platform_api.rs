@@ -694,6 +694,18 @@ impl GoveeApiClient {
         g: u8,
         b: u8,
     ) -> anyhow::Result<ControlDeviceResponseCapability> {
+        self.set_segments_rgb(device, &[segment], r, g, b).await
+    }
+
+    /// One request for several segments, which all get the same colour
+    pub async fn set_segments_rgb(
+        &self,
+        device: &HttpDeviceInfo,
+        segments: &[u32],
+        r: u8,
+        g: u8,
+        b: u8,
+    ) -> anyhow::Result<ControlDeviceResponseCapability> {
         let cap = device
             .capability_by_instance("segmentedColorRgb")
             .ok_or_else(|| anyhow::anyhow!("device has no segmentedColorRgb"))?;
@@ -702,7 +714,7 @@ impl GoveeApiClient {
             device,
             cap,
             json!({
-                "segment": vec![segment],
+                "segment": segments,
                 "rgb": value,
             }),
         )
@@ -713,6 +725,17 @@ impl GoveeApiClient {
         &self,
         device: &HttpDeviceInfo,
         segment: u32,
+        percent: u8,
+    ) -> anyhow::Result<ControlDeviceResponseCapability> {
+        self.set_segments_brightness(device, &[segment], percent)
+            .await
+    }
+
+    /// One request for several segments, which all get the same brightness
+    pub async fn set_segments_brightness(
+        &self,
+        device: &HttpDeviceInfo,
+        segments: &[u32],
         percent: u8,
     ) -> anyhow::Result<ControlDeviceResponseCapability> {
         let cap = device
@@ -729,7 +752,7 @@ impl GoveeApiClient {
             device,
             cap,
             json!({
-                "segment": vec![segment],
+                "segment": segments,
                 "brightness": value,
             }),
         )
@@ -1011,6 +1034,25 @@ impl HttpDeviceInfo {
                 Some(range_min..range_min + num_segments)
             }
             _ => None,
+        }
+    }
+
+    /// How many segments one request may name for the capability `instance`
+    /// (`segmentedColorRgb` or `segmentedBrightness`), as Govee lists it. One
+    /// when Govee does not say, which is what a request names without batching.
+    pub fn segments_per_request(&self, instance: &str) -> usize {
+        let Some(field) = self
+            .capability_by_instance(instance)
+            .and_then(|cap| cap.struct_field_by_name("segment"))
+        else {
+            return 1;
+        };
+        match &field.field_type {
+            DeviceParameters::Array {
+                size: Some(ArraySize { max, .. }),
+                ..
+            } => usize::try_from(*max).unwrap_or(1).max(1),
+            _ => 1,
         }
     }
 
@@ -2773,5 +2815,84 @@ mod tolerant_parsing_test {
     fn an_account_with_no_devices_is_fine_but_total_failure_is_not() {
         assert!(response(json!([])).unwrap().data.is_empty());
         assert!(response(json!([{"nonsense": true}])).is_err());
+    }
+
+    /// The segment capabilities of an H60A1, as its owner's report lists them
+    /// (fleshinachair/govee2mqtt-revived#51): 13 segments in a request
+    fn h60a1() -> HttpDeviceInfo {
+        let segments = |instance: &str, value: JsonValue, value_name: &str| {
+            json!({
+                "type": "devices.capabilities.segment_color_setting",
+                "instance": instance,
+                "parameters": {
+                    "dataType": "STRUCT",
+                    "fields": [
+                        {
+                            "dataType": "Array",
+                            "elementRange": {"min": 0, "max": 12},
+                            "elementType": "INTEGER",
+                            "fieldName": "segment",
+                            "options": [],
+                            "required": true,
+                            "size": {"min": 1, "max": 13}
+                        },
+                        {
+                            "dataType": "INTEGER",
+                            "fieldName": value_name,
+                            "range": value,
+                            "required": true
+                        }
+                    ]
+                }
+            })
+        };
+        let resp = response(json!([{
+            "sku": "H60A1",
+            "device": "AA:BB:CC:DD:EE:FF:60:A1",
+            "capabilities": [
+                segments(
+                    "segmentedColorRgb",
+                    json!({"min": 0, "max": 16777215, "precision": 1}),
+                    "rgb"
+                ),
+                segments(
+                    "segmentedBrightness",
+                    json!({"min": 0, "max": 100, "precision": 1}),
+                    "brightness"
+                ),
+            ]
+        }]))
+        .unwrap();
+        resp.data.into_iter().next().unwrap()
+    }
+
+    #[test]
+    fn a_request_names_as_many_segments_as_govee_lists() {
+        let device = h60a1();
+        assert_eq!(device.segments_per_request("segmentedColorRgb"), 13);
+        assert_eq!(device.segments_per_request("segmentedBrightness"), 13);
+        // Not a capability of this light: one at a time, as before
+        assert_eq!(device.segments_per_request("colorRgb"), 1);
+    }
+
+    #[test]
+    fn a_light_that_lists_no_size_gets_one_segment_per_request() {
+        let resp = response(json!([{
+            "sku": "H6000",
+            "device": "AA:BB",
+            "capabilities": [{
+                "type": "devices.capabilities.segment_color_setting",
+                "instance": "segmentedColorRgb",
+                "parameters": {"dataType": "STRUCT", "fields": [{
+                    "dataType": "Array",
+                    "elementRange": {"min": 0, "max": 7},
+                    "elementType": "INTEGER",
+                    "fieldName": "segment",
+                    "required": true
+                }]}
+            }]
+        }]))
+        .unwrap();
+        assert_eq!(resp.data[0].segments_per_request("segmentedColorRgb"), 1);
     }
 }

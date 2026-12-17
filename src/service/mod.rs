@@ -10,4 +10,5 @@ pub mod one_click;
 pub mod platform_mqtt;
 pub mod poll_backoff;
 pub mod quirks;
+pub mod segment_batch;
 pub mod state;
