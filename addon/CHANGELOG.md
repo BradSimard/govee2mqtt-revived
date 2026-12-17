@@ -1,5 +1,11 @@
 # Changelog
 
+## Sixty-eighth pre-release
+
+- Screen Sync select for the H6099 TV backlight (Movie or Game, Part or All); a test, untried on a lamp
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Sixty-seventh pre-release
 
 - Segments given the same colour go through Govee's cloud in one request, not one each, so a whole light comes on together

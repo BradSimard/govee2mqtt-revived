@@ -37,7 +37,16 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: sixty-seventh pre-release
+## Status: sixty-eighth pre-release
+
+On 2026-12-17: Screen Sync select for the H6099 (fork #53): four frames
+`33 05 00 <game> <area> 64 00 02` from praxis88 (lasswellt/govee-homeassistant#241),
+sent over IoT, optimistic state; untried on a lamp. The 67th (segments of one
+colour in one cloud request, fork #51) is out and not yet announced on #51.
+
+---
+
+## Earlier status: sixty-seventh pre-release
 
 On 2026-12-17: segment commands for a light that goes through Govee's cloud are
 gathered for 0.15 s and sent as one request per colour (`segment_batch.rs`,

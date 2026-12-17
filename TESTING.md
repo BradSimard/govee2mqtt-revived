@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the sixty-eighth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| An H6099 with your Govee account signed in | While the TV shows something, pick each of the four Screen Sync choices | Whether the backlight changes to match each (Game fast, Movie slow, Part follows each edge, All one colour), and the log line "Using IoT API to set ... screen sync" |
+
 New in the sixty-seventh pre-release:
 
 | You have | Try | Tell us |

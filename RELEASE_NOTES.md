@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): sixty-seventh pre-release
+# Govee to MQTT (Revived): sixty-eighth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,21 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the sixty-seventh pre-release
+
+* **A Screen Sync select for the H6099 (a test).** The H6099 TV backlight gets
+  a select, **Screen Sync (experimental)**, with four choices: Movie or Game,
+  each with Part (each side follows its own edge of the picture) or All (one
+  colour from the whole picture). Game follows the screen quickly and Movie
+  slowly. It is sent through Govee's cloud connection (AWS IoT), so it needs
+  your Govee account signed in: the H6099 does not answer on the LAN. The
+  frames come from praxis88's list for an H6099
+  (lasswellt/govee-homeassistant#241), found for us by theohmman, who asked in
+  #53. Govee reports nothing back, so the select shows a choice only once you
+  have made it here. No other model gets it.
+
+**Not yet tried with this code** on an H6099.
 
 ## New since the sixty-sixth pre-release
 
