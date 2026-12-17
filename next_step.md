@@ -40,8 +40,10 @@ After 1.0, fixes are still released as soon as they are ready.
 ## Status: sixty-sixth pre-release
 
 On 2026-12-17: Segments Over the LAN setting (fork #51, an H60A1 whose log
-showed every segment going through the cloud; the lamp's LAN form is a guess
-from the H2800, untried, so it is opt-in per model). Waiting on konigjanos.
+showed every segment going through the cloud; the lamp's LAN form was a guess
+from the H2800, so it is opt-in per model). Tried by konigjanos: the commands
+were sent and the H60A1 did not react, so its LAN form is still unknown. Offered
+them one cloud request per colour for segments of the same colour; not built.
 
 ---
 

@@ -257,7 +257,7 @@ Govee reports back.
 
 |ENV|App Config|Default|Purpose|
 |---|----------|-------|-------|
-|`GOVEE_LAN_SEGMENTS=H60A1`|`lan_segments`|*(none)*|Models or device IDs, separated by commas, whose segment colours and brightness are sent over the LAN|
+|`GOVEE_LAN_SEGMENTS=<model>`|`lan_segments`|*(none)*|Models or device IDs, separated by commas, whose segment colours and brightness are sent over the LAN|
 
 Segments of most models go through Govee's cloud, one request each, so a light
 with many segments comes on one at a time. Some models already send them over
@@ -265,8 +265,10 @@ the LAN. For a model that does not, this sends them in the form the H2800 takes,
 for the first 16 segments. It is not known which other models take that form,
 so nothing changes for a light you do not list. If a listed light's segments
 stop reacting, clear the setting. It needs the light to answer on the LAN and to
-already show segment entities. Reports of what happens help: it was first tried
-for the H60A1 (fleshinachair/govee2mqtt-revived#51).
+already show segment entities. **The H60A1 does not take this form:** its
+segments received the commands and did not react
+(fleshinachair/govee2mqtt-revived#51), so leave it unlisted. Reports of what
+happens on other models help.
 
 ## Heaters and Auto Stop
 

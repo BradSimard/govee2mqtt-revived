@@ -35,14 +35,16 @@ References such as `wez#739` are issues and pull requests in
 * **A new setting to test segments over the LAN (off by default).** Most models
   send a segment's colour through Govee's cloud, one request each, so a light
   with many segments comes on one at a time. The new Segments Over the LAN
-  setting takes models (such as H60A1) or device IDs, and sends their segment
+  setting takes models or device IDs, and sends their segment
   colours and brightness over the LAN in the form the H2800 takes. Nothing
   changes for a light you do not list. Asked for in #51 by konigjanos, whose log
   showed an H60A1 sending every segment through the cloud although the lamp
   answers on the LAN.
 
-**Not yet tried with this code** on an H60A1, and it is not known that the lamp
-takes this form. If its segments stop reacting, clear the setting.
+**Tried on an H60A1, and it did not work:** the lamp received the commands and
+its ring did not react (#51), so leave the H60A1 unlisted. Whether any model
+takes this form is not known. If a listed light's segments stop reacting, clear
+the setting.
 
 ## New since the sixty-fourth pre-release
 

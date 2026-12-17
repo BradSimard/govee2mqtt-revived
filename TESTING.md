@@ -70,7 +70,7 @@ New in the sixty-sixth pre-release:
 
 | You have | Try | Tell us |
 |---|---|---|
-| An H60A1 (or another light with segments that answers on the LAN) | Put the model in Segments Over the LAN, restart, then set several segments to different colours and brightness | Whether the segments react, how fast, and whether the log says "Using LAN API to set" |
+| A light with segments that answers on the LAN, other than an H60A1 (which was tried and does not react) | Put the model in Segments Over the LAN, restart, then set several segments to different colours and brightness | Whether the segments react, how fast, and whether the log says "Using LAN API to set" |
 
 New in the sixty-fifth pre-release:
 

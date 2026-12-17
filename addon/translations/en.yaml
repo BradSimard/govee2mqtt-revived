@@ -53,9 +53,9 @@ configuration:
     name: Segments Over the LAN (test)
     description: >-
       To test sending a light's segment colours over the LAN instead of through
-      Govee's cloud, which is slow. Models (such as H60A1) or device IDs,
-      separated by commas. Not tried on most models: if the segments stop
-      reacting, clear this.
+      Govee's cloud, which is slow. Models or device IDs, separated by
+      commas. Not tried on most models, and the H60A1 does not take it: if
+      the segments stop reacting, clear this.
   sensor_poll_interval:
     name: Sensor Reading Interval (s)
     description: >-
