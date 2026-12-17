@@ -20,6 +20,13 @@ authors are credited in the commit history.
 > [report what breaks](#something-not-working-report-it).
 > [What changed](RELEASE_NOTES.md) · [What to test](TESTING.md) · [What is not fixed](docs/STATUS.md) · [What 1.0 will be](docs/V1.md)
 
+**Updates come often, on purpose.** This fork exists to get fixes to people
+quickly, so each fix is released as soon as it is ready and tested, not held
+back for a larger release. You do not have to keep up: Home Assistant installs
+an add-on update only when you press Update, unless you have switched on
+automatic updates for it. [What changed](RELEASE_NOTES.md) lists everything in
+between. See also [the FAQ](docs/FAQ.md#why-are-there-so-many-updates).
+
 ## Something not working? Report it
 
 **The bridge builds the bug report for you.** This fork has few devices to test

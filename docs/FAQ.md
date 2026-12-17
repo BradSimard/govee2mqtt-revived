@@ -186,3 +186,18 @@ See [LAN API Troubleshooting](LAN.md) for common causes and solutions.
 This error comes from Govee's Platform API when it encounters BLE-only
 devices with no Wi-Fi support. Please [file an issue](https://github.com/fleshinachair/govee2mqtt-revived/issues)
 with your device SKU so we can add it to the quirks database.
+
+## Why are there so many updates?
+
+On purpose. This fork exists to get fixes to people quickly, so each fix is
+released as soon as it is ready and tested, not held back for a larger release.
+
+You do not have to keep up:
+
+* **Home Assistant add-on:** an update is installed only when you press Update
+  on the add-on's page, unless you have switched on that page's automatic
+  update. Leave it off if you would rather not be offered each build.
+* **Container:** use a fixed image tag, such as `standalone-2026.12.17.1327`,
+  instead of `latest`, and change it when it suits you.
+* [What changed](../RELEASE_NOTES.md) lists everything in between, newest
+  first, so you can see what you skipped.
