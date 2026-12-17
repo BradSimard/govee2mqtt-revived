@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the sixty-seventh pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A light with segments that you control through Govee's cloud (an API key, no LAN segment control), such as an H60A1 | Switch all its segments on to one colour, then to several different colours, then one segment alone | Whether they come on together or in a few steps, whether any stayed off or took the wrong colour, and the log lines "Using Platform API to set ... segments [...]" |
+
 New in the sixty-sixth pre-release:
 
 | You have | Try | Tell us |

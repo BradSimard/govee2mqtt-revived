@@ -1,5 +1,11 @@
 # Changelog
 
+## Sixty-seventh pre-release
+
+- Segments given the same colour go through Govee's cloud in one request, not one each, so a whole light comes on together
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Sixty-sixth pre-release
 
 - New setting Segments Over the LAN (a test, off by default): a listed model's segment colours go over the LAN, not through Govee's cloud

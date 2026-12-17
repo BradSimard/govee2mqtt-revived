@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): sixty-sixth pre-release
+# Govee to MQTT (Revived): sixty-seventh pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,22 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the sixty-sixth pre-release
+
+* **Segments of one colour go through Govee's cloud in one request.** A light
+  whose segments are set through Govee's cloud (an API key and no LAN segment
+  control of its own, such as the H60A1) got one request for each segment, so
+  switching all of them on took them one after another. Segment commands for
+  the same light that arrive within about 0.15 seconds now share requests:
+  segments given the same colour go in one request, up to as many as Govee
+  allows for that light, and different colours still take one request each.
+  The same goes for a brightness sent with the colour. A single segment is sent
+  0.15 seconds later than before. Offered to konigjanos in #51. Lights whose
+  segments go over the LAN (H2800, H6061, H6066, H706A, H706B and H706C) are
+  not affected.
+
+**Not yet tried with this code** on a real light.
 
 ## New since the sixty-fifth pre-release
 

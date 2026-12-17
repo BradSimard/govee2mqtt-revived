@@ -37,7 +37,19 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: sixty-sixth pre-release
+## Status: sixty-seventh pre-release
+
+On 2026-12-17: segment commands for a light that goes through Govee's cloud are
+gathered for 0.15 s and sent as one request per colour (`segment_batch.rs`,
+`State::batch_cloud_segment`; fork #51, offered to konigjanos, who said yes;
+untried on a lamp). The H60A1 does not take the H2800's LAN segment form, so
+its LAN form is still unknown. Open: fork #53 (H6099 video mode): theohmman
+signed in and found no frames in the log; praxis88's four frames for part/all
+and game/movie are in lasswellt/govee-homeassistant#241, unverified.
+
+---
+
+## Earlier status: sixty-sixth pre-release
 
 On 2026-12-17: Segments Over the LAN setting (fork #51, an H60A1 whose log
 showed every segment going through the cloud; the lamp's LAN form was a guess
