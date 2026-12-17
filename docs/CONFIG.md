@@ -295,6 +295,22 @@ remove it.
 `disable_effects` wins: if it is set, no effects are published regardless of
 `allowed_effects`. Both also apply to the effect lists on the web page.
 
+### Scenes over the LAN first
+
+|ENV|App Config|Default|Purpose|
+|---|----------|-------|-------|
+|`GOVEE_PREFER_LAN_SCENES=true`|`prefer_lan_scenes`|*(off)*|Send a light's scenes over the LAN first, even when an API key is set|
+
+With an API key, scenes go through Govee's cloud, which can take seconds or
+longer to apply them. With this on, a light that answers on the LAN gets its
+scenes there, where they apply at once and keep working while Govee's cloud is
+down. Scenes that have no LAN form, such as DIY scenes, snapshots and the
+`Music:` effects, still go through the cloud, and so does any scene that the
+LAN cannot send. Off by default, as a few scenes do not play right over the LAN
+on every model; if one does not, switch this off. The H2800 always sends its
+scenes this way. From smint86's work on
+[wez/govee2mqtt#754](https://github.com/wez/govee2mqtt/pull/754).
+
 ## Music Mode
 
 Music mode reacts to sound. Selecting a `Music: <Style>` effect on a light

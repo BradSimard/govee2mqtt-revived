@@ -132,6 +132,11 @@ if bashio::config.has_value lan_offline_unavailable ; then
   export GOVEE_LAN_OFFLINE_UNAVAILABLE
 fi
 
+if bashio::config.has_value prefer_lan_scenes ; then
+  GOVEE_PREFER_LAN_SCENES="$(bashio::config prefer_lan_scenes)"
+  export GOVEE_PREFER_LAN_SCENES
+fi
+
 if bashio::config.has_value disable_platform_mqtt ; then
   GOVEE_DISABLE_PLATFORM_MQTT="$(bashio::config disable_platform_mqtt)"
   export GOVEE_DISABLE_PLATFORM_MQTT

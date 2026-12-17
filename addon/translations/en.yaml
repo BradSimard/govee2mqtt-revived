@@ -21,6 +21,12 @@ configuration:
       Set to true to show a LAN device as unavailable when it has not
       answered for about two minutes, such as when its power is cut.
       Home Assistant cannot control it while it shows unavailable.
+  prefer_lan_scenes:
+    name: Prefer LAN Scenes
+    description: >-
+      Set to true to send a light's scenes over the LAN first, even with an
+      API key set, which can take seconds off each scene. Scenes that have no
+      LAN form, such as DIY scenes, still go through Govee's cloud.
   disable_platform_mqtt:
     name: Disable Device Events
     description: >-

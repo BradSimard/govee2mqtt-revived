@@ -102,6 +102,20 @@ fn sensor_poll_interval(setting: Option<&str>) -> chrono::Duration {
 /// longer exist, so deleting them in Home Assistant alone doesn't last.
 const IGNORE_DEVICES_ENV_VAR: &str = "GOVEE_IGNORE_DEVICES";
 
+/// Send every scene that has a LAN form over the LAN first, as the models with
+/// `scenes_over_lan_first` do, even when an API key is set. Off by default:
+/// some scenes do not play right over the LAN on every model.
+const PREFER_LAN_SCENES_ENV_VAR: &str = "GOVEE_PREFER_LAN_SCENES";
+
+fn prefer_lan_scenes() -> bool {
+    prefer_lan_scenes_setting(std::env::var(PREFER_LAN_SCENES_ENV_VAR).ok().as_deref())
+}
+
+/// A value that is not a yes leaves the setting off
+fn prefer_lan_scenes_setting(value: Option<&str>) -> bool {
+    value.is_some_and(|value| crate::lan_api::truthy(value.trim()).unwrap_or(false))
+}
+
 /// How many segments chosen devices really have, as `model-or-device=count`
 /// entries separated by commas. Govee reports the wrong number for some.
 const SEGMENT_COUNTS_ENV_VAR: &str = "GOVEE_SEGMENT_COUNTS";
@@ -999,12 +1013,20 @@ impl Device {
         resolve_quirk(&self.sku).map_or(&[], |quirk| quirk.zone_lights)
     }
 
-    /// Whether this scene goes over LAN before the Platform API. `Music:`
-    /// effects carry settings that only the Platform API path sends.
+    /// Whether this scene goes over LAN before the Platform API: where the
+    /// model's quirk says so, or for every LAN light when `prefer_lan_scenes`
+    /// is on. `Music:` effects carry settings that only the Platform API path
+    /// sends. A scene that has no LAN form, such as a DIY scene or a
+    /// snapshot, still goes to the Platform API.
     pub fn scene_goes_over_lan_first(&self, scene: &str) -> bool {
+        self.scene_goes_over_lan_first_with(scene, prefer_lan_scenes())
+    }
+
+    fn scene_goes_over_lan_first_with(&self, scene: &str, prefer_lan: bool) -> bool {
         self.lan_device.is_some()
             && !scene.starts_with("Music: ")
-            && resolve_quirk(&self.sku).is_some_and(|quirk| quirk.scenes_over_lan_first)
+            && (prefer_lan
+                || resolve_quirk(&self.sku).is_some_and(|quirk| quirk.scenes_over_lan_first))
     }
 
     pub fn supports_zone_lights(&self) -> bool {
@@ -3105,6 +3127,35 @@ mod test {
         let mut other = Device::new("H6061", "AA:BB:CC:DD:EE:FF:42:2A");
         other.set_lan_device(lan_device("H6061"));
         assert!(!other.scene_goes_over_lan_first("Neon City"));
+    }
+
+    /// revived#54: wez/govee2mqtt#754
+    #[test]
+    fn the_prefer_lan_scenes_setting_sends_every_lan_light_scene_over_lan_first() {
+        let mut other = Device::new("H6056", "AA:BB:CC:DD:EE:FF:42:2A");
+        // Not on the LAN: nothing to send over
+        assert!(!other.scene_goes_over_lan_first_with("Neon City", true));
+        other.set_lan_device(lan_device("H6056"));
+        assert!(!other.scene_goes_over_lan_first_with("Neon City", false));
+        assert!(other.scene_goes_over_lan_first_with("Neon City", true));
+        // Music styles carry settings that only the Platform API sends
+        assert!(!other.scene_goes_over_lan_first_with("Music: Energic", true));
+
+        // A model that is flagged stays flagged with the setting off
+        let mut h2800 = Device::new("H2800", "AA:BB:CC:DD:EE:FF:42:2A");
+        h2800.set_lan_device(lan_device("H2800"));
+        assert!(h2800.scene_goes_over_lan_first_with("Neon City", false));
+    }
+
+    #[test]
+    fn only_a_yes_turns_prefer_lan_scenes_on() {
+        for yes in ["true", "TRUE", "yes", "on", "1", " true "] {
+            assert!(prefer_lan_scenes_setting(Some(yes)), "{yes:?}");
+        }
+        for no in ["", "false", "no", "off", "0", "sometimes", "tru"] {
+            assert!(!prefer_lan_scenes_setting(Some(no)), "{no:?}");
+        }
+        assert!(!prefer_lan_scenes_setting(None));
     }
 
     /// revived#55: a failed poll is not asked again at the next pass
