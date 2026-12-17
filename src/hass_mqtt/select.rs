@@ -1,7 +1,7 @@
 use crate::hass_mqtt::base::{Device, EntityConfig, Origin};
 use crate::hass_mqtt::command_routes::{
     instantiate_route, SET_HDMI_SOURCE_ROUTE, SET_MODE_SCENE_ROUTE, SET_MOTION_DISTANCE_ROUTE,
-    SET_POWER_MEMORY_ROUTE, SET_WORK_MODE_ROUTE,
+    SET_POWER_MEMORY_ROUTE, SET_SCREEN_SYNC_ROUTE, SET_WORK_MODE_ROUTE,
 };
 use crate::hass_mqtt::instance::{publish_entity_config, EntityInstance};
 use crate::hass_mqtt::work_mode::ParsedWorkMode;
@@ -285,6 +285,83 @@ pub async fn mqtt_set_hdmi_source(
         .await
         .context("mqtt_set_hdmi_source: state.device_set_hdmi_source")?;
 
+    Ok(())
+}
+
+/// How a TV backlight follows the screen (the H6099): movie or game, and part
+/// of the picture or all of it. Govee reports nothing back, so the choice shows
+/// only once it has been made here.
+pub struct ScreenSyncSelect {
+    select: SelectConfig,
+}
+
+impl ScreenSyncSelect {
+    pub fn new(device: &ServiceDevice) -> anyhow::Result<Self> {
+        let id = topic_safe_id(device);
+        let command_topic = instantiate_route(SET_SCREEN_SYNC_ROUTE, &[("id", &id)])?;
+
+        Ok(Self {
+            select: SelectConfig {
+                base: EntityConfig {
+                    availability_topic: availability_topic(),
+                    name: Some("Screen Sync (experimental)".to_string()),
+                    device_class: None,
+                    origin: Origin::default(),
+                    device: Device::for_device(device),
+                    unique_id: format!("gv2mqtt-{id}-screenSync"),
+                    entity_category: None,
+                    icon: Some("mdi:television-ambient-light".to_string()),
+                },
+                command_topic,
+                state_topic: screen_sync_state_topic(device),
+                options: crate::ble::ScreenSyncMode::ALL
+                    .iter()
+                    .map(|mode| mode.label().to_string())
+                    .collect(),
+            },
+        })
+    }
+}
+
+fn screen_sync_state_topic(device: &ServiceDevice) -> String {
+    format!("gv2mqtt/{}/notify-screen-sync", topic_safe_id(device))
+}
+
+#[async_trait::async_trait]
+impl EntityInstance for ScreenSyncSelect {
+    async fn publish_config(&self, state: &StateHandle, client: &HassClient) -> anyhow::Result<()> {
+        self.select.publish(state, client).await
+    }
+
+    #[cfg(test)]
+    fn unique_id(&self) -> &str {
+        &self.select.base.unique_id
+    }
+
+    async fn notify_state(&self, _client: &HassClient) -> anyhow::Result<()> {
+        // Nothing is known until a choice is made
+        Ok(())
+    }
+}
+
+pub async fn mqtt_set_screen_sync(
+    Payload(choice): Payload<String>,
+    Params(IdParameter { id }): Params<IdParameter>,
+    State(state): State<StateHandle>,
+) -> anyhow::Result<()> {
+    let mode = crate::ble::ScreenSyncMode::from_label(&choice)
+        .ok_or_else(|| anyhow::anyhow!("unsupported screen sync option {choice:?}"))?;
+    let device = state.resolve_device_for_control(&id).await?;
+
+    state
+        .device_set_screen_sync(&device, mode)
+        .await
+        .context("mqtt_set_screen_sync: state.device_set_screen_sync")?;
+
+    if let Some(hass) = state.get_hass_client().await {
+        hass.publish(screen_sync_state_topic(&device), mode.label())
+            .await?;
+    }
     Ok(())
 }
 

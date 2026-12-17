@@ -810,6 +810,37 @@ impl State {
         anyhow::bail!("Unable to set video mode for {device}: no LAN or IoT path available");
     }
 
+    /// Choose how a TV backlight (the H6099) follows the screen, over the LAN
+    /// if it answers there, otherwise through AWS IoT, which needs the Govee
+    /// account to be signed in. Govee reports nothing back for it.
+    pub async fn device_set_screen_sync(
+        self: &Arc<Self>,
+        device: &Device,
+        mode: crate::ble::ScreenSyncMode,
+    ) -> anyhow::Result<()> {
+        let commands = mode.frame().base64();
+        let label = mode.label();
+
+        if let Some(lan_dev) = &device.lan_device {
+            log::info!("Using LAN API to set {device} screen sync to {label}");
+            lan_dev.send_real(commands).await?;
+            return Ok(());
+        }
+
+        if let Some(iot) = self.get_iot_client().await {
+            if let Some(info) = &device.undoc_device_info {
+                log::info!("Using IoT API to set {device} screen sync to {label}");
+                iot.send_real(&info.entry, commands).await?;
+                return Ok(());
+            }
+        }
+
+        anyhow::bail!(
+            "Unable to set screen sync for {device}: it needs the Govee account signed in, \
+             as it does not answer on the LAN"
+        );
+    }
+
     pub async fn device_set_brightness(
         self: &Arc<Self>,
         device: &Device,

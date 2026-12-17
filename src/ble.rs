@@ -2130,6 +2130,68 @@ pub fn video_mode_off_frame() -> Base64HexBytes {
     Base64HexBytes::with_bytes(vec![0x33, 0x05, 0x15, 0x01, 0x00, 0x00, 0xff, 0x00])
 }
 
+/// How a TV backlight such as the H6099 follows the screen: the `Movie` style
+/// adjusts slowly and `Game` quickly, and it reads part of the picture (`Part`,
+/// so each side follows its own edge) or the whole picture as one colour
+/// (`All`). The four frames come from praxis88's list for an H6099
+/// (lasswellt/govee-homeassistant#241), `33 05 00 <game> <area> 64 00 02`;
+/// they are not confirmed on a lamp here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ScreenSyncMode {
+    pub game: bool,
+    pub whole_screen: bool,
+}
+
+impl ScreenSyncMode {
+    pub const ALL: [Self; 4] = [
+        Self {
+            game: false,
+            whole_screen: false,
+        },
+        Self {
+            game: false,
+            whole_screen: true,
+        },
+        Self {
+            game: true,
+            whole_screen: false,
+        },
+        Self {
+            game: true,
+            whole_screen: true,
+        },
+    ];
+
+    pub fn label(self) -> &'static str {
+        match (self.game, self.whole_screen) {
+            (false, false) => "Movie, Part",
+            (false, true) => "Movie, All",
+            (true, false) => "Game, Part",
+            (true, true) => "Game, All",
+        }
+    }
+
+    pub fn from_label(label: &str) -> Option<Self> {
+        let label = label.trim();
+        Self::ALL
+            .into_iter()
+            .find(|mode| mode.label().eq_ignore_ascii_case(label))
+    }
+
+    pub fn frame(self) -> Base64HexBytes {
+        Base64HexBytes::with_bytes(vec![
+            0x33,
+            0x05,
+            0x00,
+            u8::from(self.game),
+            if self.whole_screen { 0x09 } else { 0x08 },
+            0x64,
+            0x00,
+            0x02,
+        ])
+    }
+}
+
 impl<'de> Deserialize<'de> for Base64HexBytes {
     fn deserialize<D>(deserializer: D) -> Result<Self, <D as Deserializer<'de>>::Error>
     where
@@ -2566,6 +2628,52 @@ mod test {
                 })
             );
         }
+    }
+
+    /// The four H6099 frames of praxis88's list, with their checksums
+    #[test]
+    fn screen_sync_modes_make_the_listed_frames() {
+        let frames: Vec<(&str, Vec<String>)> = ScreenSyncMode::ALL
+            .into_iter()
+            .map(|mode| (mode.label(), mode.frame().base64()))
+            .collect();
+        assert_eq!(
+            frames,
+            vec![
+                (
+                    "Movie, Part",
+                    vec!["MwUAAAhkAAIAAAAAAAAAAAAAAFg=".to_string()]
+                ),
+                (
+                    "Movie, All",
+                    vec!["MwUAAAlkAAIAAAAAAAAAAAAAAFk=".to_string()]
+                ),
+                (
+                    "Game, Part",
+                    vec!["MwUAAQhkAAIAAAAAAAAAAAAAAFk=".to_string()]
+                ),
+                (
+                    "Game, All",
+                    vec!["MwUAAQlkAAIAAAAAAAAAAAAAAFg=".to_string()]
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_screen_sync_label_names_its_mode_in_any_case() {
+        for mode in ScreenSyncMode::ALL {
+            assert_eq!(ScreenSyncMode::from_label(mode.label()), Some(mode));
+        }
+        assert_eq!(
+            ScreenSyncMode::from_label("  game, all "),
+            Some(ScreenSyncMode {
+                game: true,
+                whole_screen: true
+            })
+        );
+        assert_eq!(ScreenSyncMode::from_label("Music, All"), None);
+        assert_eq!(ScreenSyncMode::from_label(""), None);
     }
 
     #[test]

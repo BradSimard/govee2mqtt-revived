@@ -14,7 +14,8 @@ use crate::hass_mqtt::number::{
 };
 use crate::hass_mqtt::scene::SceneConfig;
 use crate::hass_mqtt::select::{
-    HdmiSourceSelect, MotionDistanceSelect, PowerMemorySelect, SceneModeSelect, WorkModeSelect,
+    HdmiSourceSelect, MotionDistanceSelect, PowerMemorySelect, SceneModeSelect, ScreenSyncSelect,
+    WorkModeSelect,
 };
 use crate::hass_mqtt::sensor::{
     BatterySensor, CapabilitySensor, DeviceStatusDiagnostic, EnergyMonitoringSensor,
@@ -30,7 +31,7 @@ use crate::platform_api::{
 };
 use crate::service::device::Device as ServiceDevice;
 use crate::service::hass::{availability_topic, oneclick_topic, purge_cache_topic};
-use crate::service::quirks::sku_supports_video_mode;
+use crate::service::quirks::{sku_has_screen_sync_modes, sku_supports_video_mode};
 use crate::service::state::StateHandle;
 use crate::version_info::govee_version;
 use anyhow::Context;
@@ -264,6 +265,12 @@ pub async fn enumerate_entities_for_device(
     // capability, so it is added explicitly here rather than via the loop below.
     if sku_supports_video_mode(&d.sku) {
         entities.add(CapabilitySwitch::video_mode(d, state).await?);
+    }
+
+    // How an H6099 follows the screen is sent as raw frames too, and listed
+    // nowhere by Govee's Platform API
+    if sku_has_screen_sync_modes(&d.sku) {
+        entities.add(ScreenSyncSelect::new(d)?);
     }
 
     // Fixtures with LAN/IoT zone and gradient toggles expose synthetic
@@ -570,6 +577,31 @@ mod test {
             entities.unique_ids().contains(&wanted.as_str()),
             "the select keeps one fixed unique id: {:?}",
             entities.unique_ids()
+        );
+    }
+
+    /// Only the H6099 gains the screen sync select, with one fixed unique id
+    #[tokio::test]
+    async fn an_h6099_gains_a_screen_sync_select_and_other_models_none() {
+        let other = device_with_capabilities("H9999", vec![]);
+        let h6099 = device_with_capabilities("H6099", vec![]);
+
+        assert_eq!(entity_count(&h6099).await, entity_count(&other).await + 1);
+        let id = crate::service::hass::topic_safe_id(&h6099);
+        let wanted = format!("gv2mqtt-{id}-screenSync");
+        let entities = enumerate_for_device(&h6099).await;
+        assert!(
+            entities.unique_ids().contains(&wanted.as_str()),
+            "the select keeps one fixed unique id: {:?}",
+            entities.unique_ids()
+        );
+        let entities = enumerate_for_device(&other).await;
+        assert!(
+            !entities
+                .unique_ids()
+                .iter()
+                .any(|unique_id| unique_id.ends_with("-screenSync")),
+            "only the H6099 gets it"
         );
     }
 

@@ -419,6 +419,16 @@ pub fn sku_supports_video_mode(sku: &str) -> bool {
     VIDEO_MODE_SKUS.contains(&sku)
 }
 
+/// TV backlights that get a select for how they follow the screen (movie or
+/// game, part of the picture or all of it), from a list of frames that is not
+/// confirmed on a lamp here
+const SCREEN_SYNC_SKUS: &[&str] = &["H6099"];
+
+/// True if this SKU gets the screen sync select (see [`SCREEN_SYNC_SKUS`])
+pub fn sku_has_screen_sync_modes(sku: &str) -> bool {
+    SCREEN_SYNC_SKUS.contains(&sku)
+}
+
 fn load_quirks() -> HashMap<String, Quirk> {
     let mut map = HashMap::new();
     for quirk in [

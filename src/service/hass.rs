@@ -8,7 +8,8 @@ use crate::hass_mqtt::command_routes::{
     PURGE_CACHES_ROUTE, REQUEST_PLATFORM_DATA_ROUTE, SCENE_NEXT_ROUTE, SCENE_PREV_ROUTE,
     SET_BRIGHTNESS_PREF_ROUTE, SET_GROUP_WHITE_ROUTE, SET_HDMI_SOURCE_ROUTE, SET_MODE_SCENE_ROUTE,
     SET_MOTION_DISTANCE_ROUTE, SET_MOTION_TIMEOUT_ROUTE, SET_MUSIC_PALETTE_ROUTE, SET_PIXELS_ROUTE,
-    SET_POWER_MEMORY_ROUTE, SET_TEMPERATURE_ROUTE, SET_WORK_MODE_ROUTE, SWITCH_COMMAND_ROUTE,
+    SET_POWER_MEMORY_ROUTE, SET_SCREEN_SYNC_ROUTE, SET_TEMPERATURE_ROUTE, SET_WORK_MODE_ROUTE,
+    SWITCH_COMMAND_ROUTE,
 };
 use crate::hass_mqtt::enumerator::{
     enumerate_all_entites, enumerate_entities_for_device, enumerate_entities_for_devices,
@@ -103,6 +104,7 @@ macro_rules! mqtt_routes {
             SET_TEMPERATURE_ROUTE => mqtt_set_temperature,
             SET_MODE_SCENE_ROUTE => mqtt_set_mode_scene,
             SET_HDMI_SOURCE_ROUTE => mqtt_set_hdmi_source,
+            SET_SCREEN_SYNC_ROUTE => crate::hass_mqtt::select::mqtt_set_screen_sync,
             SET_MUSIC_PALETTE_ROUTE => mqtt_set_music_palette,
             FAN_SET_PERCENTAGE_ROUTE => crate::hass_mqtt::fan::mqtt_fan_set_percentage,
             FAN_COMMAND_ROUTE => crate::hass_mqtt::fan::mqtt_fan_command,
@@ -2366,6 +2368,7 @@ mod tests {
             ),
             ("gv2mqtt/:id/set-mode-scene", "mqtt_set_mode_scene"),
             ("gv2mqtt/:id/set-hdmi-source", "mqtt_set_hdmi_source"),
+            ("gv2mqtt/:id/set-screen-sync", "mqtt_set_screen_sync"),
             ("gv2mqtt/:id/set-music-palette", "mqtt_set_music_palette"),
             ("gv2mqtt/fan/:id/set-percentage", "mqtt_fan_set_percentage"),
             ("gv2mqtt/fan/:id/command", "mqtt_fan_command"),
