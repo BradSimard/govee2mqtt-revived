@@ -116,6 +116,12 @@ fn prefer_lan_scenes_setting(value: Option<&str>) -> bool {
     value.is_some_and(|value| crate::lan_api::truthy(value.trim()).unwrap_or(false))
 }
 
+/// Models (such as H60A1) or device IDs, separated by commas, whose segments
+/// are to be sent over the LAN in the common RGBIC form, although the model
+/// is not known to take it. Off for every device not listed, which keeps
+/// using Govee's cloud for its segments.
+const LAN_SEGMENTS_ENV_VAR: &str = "GOVEE_LAN_SEGMENTS";
+
 /// How many segments chosen devices really have, as `model-or-device=count`
 /// entries separated by commas. Govee reports the wrong number for some.
 const SEGMENT_COUNTS_ENV_VAR: &str = "GOVEE_SEGMENT_COUNTS";
@@ -2019,7 +2025,19 @@ impl Device {
     }
 
     pub fn local_segment_protocol(&self) -> Option<LocalSegmentProtocol> {
-        self.resolve_quirk().and_then(|q| q.local_segment_protocol)
+        self.local_segment_protocol_with(std::env::var(LAN_SEGMENTS_ENV_VAR).ok().as_deref())
+    }
+
+    /// The model's known protocol, else the common RGBIC one if the user
+    /// listed this device in `lan_segments`
+    fn local_segment_protocol_with(&self, requested: Option<&str>) -> Option<LocalSegmentProtocol> {
+        self.resolve_quirk()
+            .and_then(|q| q.local_segment_protocol)
+            .or_else(|| {
+                requested
+                    .filter(|list| is_listed_device(list, &self.sku, &self.id))
+                    .map(|_| LocalSegmentProtocol::RgbicPtReal)
+            })
     }
 
     pub fn supports_local_segments(&self) -> bool {
@@ -3649,5 +3667,34 @@ mod test {
         });
         assert!(!other.supports_local_segments());
         assert_eq!(other.supports_segmented_rgb(), None);
+    }
+
+    #[test]
+    fn lan_segments_is_off_unless_the_device_is_listed() {
+        let ceiling = Device::new("H60A1", "18:D2:5C:E7:53:B1:14:EE");
+        let rgbic = Some(LocalSegmentProtocol::RgbicPtReal);
+
+        // Nothing listed, as for everyone who has not asked for it
+        assert_eq!(ceiling.local_segment_protocol_with(None), None);
+        assert_eq!(ceiling.local_segment_protocol_with(Some("")), None);
+        assert_eq!(ceiling.local_segment_protocol_with(Some("H6072")), None);
+
+        // By model, in any case and with spaces, or by device ID
+        assert_eq!(ceiling.local_segment_protocol_with(Some("H60A1")), rgbic);
+        assert_eq!(
+            ceiling.local_segment_protocol_with(Some("h6072, h60a1")),
+            rgbic
+        );
+        assert_eq!(
+            ceiling.local_segment_protocol_with(Some("18:D2:5C:E7:53:B1:14:EE")),
+            rgbic
+        );
+
+        // A model with a known protocol keeps it
+        let hexa = Device::new("H6061", "5B:83:D3:21:C5:C6:32:46");
+        assert_eq!(
+            hexa.local_segment_protocol_with(Some("H6061")),
+            Some(LocalSegmentProtocol::HexaPtReal)
+        );
     }
 }

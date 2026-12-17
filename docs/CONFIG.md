@@ -253,6 +253,21 @@ Govee reports back.
   log then shows the error.
 * It does not help where segments change the whole light instead of one part.
 
+### Segments over the LAN (test)
+
+|ENV|App Config|Default|Purpose|
+|---|----------|-------|-------|
+|`GOVEE_LAN_SEGMENTS=H60A1`|`lan_segments`|*(none)*|Models or device IDs, separated by commas, whose segment colours and brightness are sent over the LAN|
+
+Segments of most models go through Govee's cloud, one request each, so a light
+with many segments comes on one at a time. Some models already send them over
+the LAN. For a model that does not, this sends them in the form the H2800 takes,
+for the first 16 segments. It is not known which other models take that form,
+so nothing changes for a light you do not list. If a listed light's segments
+stop reacting, clear the setting. It needs the light to answer on the LAN and to
+already show segment entities. Reports of what happens help: it was first tried
+for the H60A1 (fleshinachair/govee2mqtt-revived#51).
+
 ## Heaters and Auto Stop
 
 Govee switches a heater's Auto Stop off whenever its target temperature is set

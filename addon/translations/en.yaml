@@ -49,6 +49,13 @@ configuration:
     description: >-
       Only if a light shows the wrong number of segments. Model or device ID,
       then the right number, separated by commas, such as H612D=20,H7094=4.
+  lan_segments:
+    name: Segments Over the LAN (test)
+    description: >-
+      To test sending a light's segment colours over the LAN instead of through
+      Govee's cloud, which is slow. Models (such as H60A1) or device IDs,
+      separated by commas. Not tried on most models: if the segments stop
+      reacting, clear this.
   sensor_poll_interval:
     name: Sensor Reading Interval (s)
     description: >-

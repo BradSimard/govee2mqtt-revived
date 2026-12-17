@@ -167,6 +167,11 @@ if bashio::config.has_value segment_counts ; then
   export GOVEE_SEGMENT_COUNTS
 fi
 
+if bashio::config.has_value lan_segments ; then
+  GOVEE_LAN_SEGMENTS="$(bashio::config lan_segments)"
+  export GOVEE_LAN_SEGMENTS
+fi
+
 if bashio::config.has_value sensor_poll_interval ; then
   GOVEE_SENSOR_POLL_INTERVAL="$(bashio::config sensor_poll_interval)"
   export GOVEE_SENSOR_POLL_INTERVAL

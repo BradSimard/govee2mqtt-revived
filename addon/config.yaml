@@ -67,4 +67,5 @@ schema:
   ignore_devices: "str?"
   no_iot_control: "str?"
   segment_counts: "str?"
+  lan_segments: "str?"
   sensor_poll_interval: "int(60,900)?"
