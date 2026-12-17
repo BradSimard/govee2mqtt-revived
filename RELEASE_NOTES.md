@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): sixty-fifth pre-release
+# Govee to MQTT (Revived): sixty-sixth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,20 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the sixty-fifth pre-release
+
+* **A new setting to test segments over the LAN (off by default).** Most models
+  send a segment's colour through Govee's cloud, one request each, so a light
+  with many segments comes on one at a time. The new Segments Over the LAN
+  setting takes models (such as H60A1) or device IDs, and sends their segment
+  colours and brightness over the LAN in the form the H2800 takes. Nothing
+  changes for a light you do not list. Asked for in #51 by konigjanos, whose log
+  showed an H60A1 sending every segment through the cloud although the lamp
+  answers on the LAN.
+
+**Not yet tried with this code** on an H60A1, and it is not known that the lamp
+takes this form. If its segments stop reacting, clear the setting.
 
 ## New since the sixty-fourth pre-release
 

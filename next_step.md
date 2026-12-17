@@ -37,7 +37,15 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: sixty-fifth pre-release
+## Status: sixty-sixth pre-release
+
+On 2026-12-17: Segments Over the LAN setting (fork #51, an H60A1 whose log
+showed every segment going through the cloud; the lamp's LAN form is a guess
+from the H2800, untried, so it is opt-in per model). Waiting on konigjanos.
+
+---
+
+## Earlier status: sixty-fifth pre-release
 
 On 2026-12-17: Prefer LAN Scenes setting (fork #54, from smint86's wez#754,
 rewritten onto our scene path; untried on a lamp) and a five-minute wait after a

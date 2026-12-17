@@ -1,5 +1,11 @@
 # Changelog
 
+## Sixty-sixth pre-release
+
+- New setting Segments Over the LAN (a test, off by default): a listed model's segment colours go over the LAN, not through Govee's cloud
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Sixty-fifth pre-release
 
 - New setting Prefer LAN Scenes (off by default): scenes go over the LAN first, even with an API key

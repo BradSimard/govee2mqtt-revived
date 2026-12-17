@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the sixty-sixth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| An H60A1 (or another light with segments that answers on the LAN) | Put the model in Segments Over the LAN, restart, then set several segments to different colours and brightness | Whether the segments react, how fast, and whether the log says "Using LAN API to set" |
+
 New in the sixty-fifth pre-release:
 
 | You have | Try | Tell us |
