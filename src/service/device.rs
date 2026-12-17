@@ -656,6 +656,19 @@ impl Device {
         self.last_polled.replace(Utc::now());
     }
 
+    /// Records a poll that failed, so that the next one comes after `retry`
+    /// instead of at the next pass of the poll loop, every 30 seconds. A
+    /// device whose polls keep failing would otherwise spend the account's
+    /// daily quota of Platform API requests.
+    pub fn note_failed_poll(&mut self, retry: chrono::Duration) {
+        self.note_failed_poll_at(Utc::now(), retry);
+    }
+
+    fn note_failed_poll_at(&mut self, now: DateTime<Utc>, retry: chrono::Duration) {
+        let wait_less = (self.preferred_poll_interval() - retry).max(chrono::Duration::zero());
+        self.last_polled.replace(now - wait_less);
+    }
+
     pub fn set_element_state(&mut self, params: NotifyElementState) {
         self.element_state.replace(params);
     }
@@ -3092,6 +3105,38 @@ mod test {
         let mut other = Device::new("H6061", "AA:BB:CC:DD:EE:FF:42:2A");
         other.set_lan_device(lan_device("H6061"));
         assert!(!other.scene_goes_over_lan_first("Neon City"));
+    }
+
+    /// revived#55: a failed poll is not asked again at the next pass
+    #[test]
+    fn a_failed_poll_is_retried_after_the_wait_not_at_once() {
+        let mut device = Device::new("H805A", "AA:BB:CC:DD:EE:FF:42:2A");
+        let now = Utc::now();
+        let retry = chrono::Duration::minutes(5);
+        device.note_failed_poll_at(now, retry);
+
+        // The poll loop asks again when more than the poll interval has gone
+        // since `last_polled`
+        let interval = device.preferred_poll_interval();
+        let due_at = |last: Option<DateTime<Utc>>, later: chrono::Duration| {
+            now + later - last.expect("recorded") > interval
+        };
+        let last = device.last_polled;
+        assert!(!due_at(last, chrono::Duration::seconds(30)));
+        assert!(!due_at(last, chrono::Duration::minutes(4)));
+        assert!(due_at(
+            last,
+            chrono::Duration::minutes(5) + chrono::Duration::seconds(1)
+        ));
+
+        // A retry wait longer than the interval is the interval
+        device.note_failed_poll_at(now, chrono::Duration::days(2));
+        let last = device.last_polled;
+        assert!(!due_at(last, chrono::Duration::minutes(14)));
+        assert!(due_at(
+            last,
+            chrono::Duration::minutes(15) + chrono::Duration::seconds(1)
+        ));
     }
 
     /// The H2800's `musicMode` capability, as its Platform API declares it

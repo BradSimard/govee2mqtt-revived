@@ -549,6 +549,13 @@ impl State {
                         }
                     }
                 }
+                if result.is_err() {
+                    // Without this, the next pass of the poll loop, 30 seconds
+                    // on, asks again, and so on for as long as it fails
+                    self.device_mut(&device.sku, &device.id)
+                        .await
+                        .note_failed_poll(FAILED_POLL_RETRY);
+                }
                 let http_state = result.context("get_device_state")?;
                 log::trace!("updated state for {device}");
 
@@ -2746,6 +2753,9 @@ fn pt_real_readback_queries(device: &Device) -> Vec<String> {
     }
     queries
 }
+
+/// How long after a failed Platform API poll the device is polled again
+const FAILED_POLL_RETRY: chrono::Duration = chrono::Duration::seconds(300);
 
 /// How long a scene that goes over LAN first may wait for the scene library
 /// before the Platform API takes over
