@@ -66,6 +66,13 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the sixty-fifth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A light on the LAN and an API key | Switch on Prefer LAN Scenes, restart, then pick several scenes | Whether they apply faster, and whether any scene plays differently from before |
+| A light that sometimes fails its cloud poll | Watch the log for "requesting update via Platform API" | Whether it repeats every 30 seconds (it should now wait five minutes) |
+
 New in the sixty-fourth pre-release:
 
 | You have | Try | Tell us |

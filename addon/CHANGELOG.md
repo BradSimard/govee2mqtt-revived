@@ -1,5 +1,12 @@
 # Changelog
 
+## Sixty-fifth pre-release
+
+- New setting Prefer LAN Scenes (off by default): scenes go over the LAN first, even with an API key
+- A failed Platform API poll waits five minutes before the next, not 30 seconds
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Sixty-fourth pre-release
 
 - Gradient switch for the H16B0, over the LAN

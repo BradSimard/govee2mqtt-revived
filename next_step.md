@@ -37,7 +37,18 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: sixty-fourth pre-release
+## Status: sixty-fifth pre-release
+
+On 2026-12-17: Prefer LAN Scenes setting (fork #54, from smint86's wez#754,
+rewritten onto our scene path; untried on a lamp) and a five-minute wait after a
+failed Platform API poll (fork #55, cause there unconfirmed). Replies posted on
+#53 (H6099 video mode needs the account sign-in; asked for reports in each
+mode), #54 and #55 (asked for log lines). Open: credit comment on wez#754,
+issue 51 waiting for konigjanos, issue 45 for the raw leak event.
+
+---
+
+## Earlier status: sixty-fourth pre-release
 
 On 2026-12-16: H16B0 Gradient switch from kaisengit (fork #52), merged as
 submitted. Their next pull requests are expected one at a time: Vibrant, the 17

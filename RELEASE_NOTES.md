@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): sixty-fourth pre-release
+# Govee to MQTT (Revived): sixty-fifth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,26 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the sixty-fourth pre-release
+
+* **A new setting, Prefer LAN Scenes (off by default).** With an API key set,
+  scenes go through Govee's cloud, which can take seconds or longer to apply
+  them. Switched on, a light that answers on the LAN gets its scenes there
+  instead, as the H2800 already does. Scenes that have no LAN form, such as DIY
+  scenes and snapshots, still go through the cloud, and so does any scene that
+  the LAN cannot send. Asked for by anthopare16 (#54), from smint86's work in
+  wez/govee2mqtt#754, rewritten onto this fork's scene code. A few scenes do not
+  play right over the LAN on some models: if one does not, switch it off.
+* **A failed cloud poll waits five minutes.** When Govee's cloud did not answer
+  a status poll for a light, the bridge asked again 30 seconds later, and kept
+  asking for as long as it failed, which can use up the account's daily
+  allowance of requests. It now waits five minutes. Found while looking into
+  dingoinde's report of a Govee warning about call volume (#55); whether this
+  was the cause there is not yet known.
+
+**Not yet tried with this code** on a real light with the setting on. With it
+off, nothing about scenes changes.
 
 ## New since the sixty-third pre-release
 
