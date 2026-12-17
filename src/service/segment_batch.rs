@@ -220,8 +220,9 @@ mod test {
                     segments: vec![4],
                     percent: 30
                 },
-                colour(&[5], RED),
+                // In the order the segments first came
                 colour(&[4], BLUE),
+                colour(&[5], RED),
             ]
         );
     }
