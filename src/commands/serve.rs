@@ -46,6 +46,10 @@ async fn poll_single_device(state: &StateHandle, device: &Device) -> anyhow::Res
         return Ok(());
     }
 
+    // A device that has gone silent changes nothing, so nothing else would
+    // tell Home Assistant when its Status reaches Missing
+    state.report_if_missing(device).await;
+
     // Collect the device status via the LAN API, if possible.
     // This is partially redundant with the LAN discovery task,
     // but the timing of that is not as regular and predictable

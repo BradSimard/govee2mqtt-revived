@@ -111,6 +111,18 @@ fn prefer_lan_scenes() -> bool {
     prefer_lan_scenes_setting(std::env::var(PREFER_LAN_SCENES_ENV_VAR).ok().as_deref())
 }
 
+/// `newest` when the state it stamps has become Missing and Home Assistant was
+/// not already told about that very state. A device that answers again has a
+/// newer state, so its next silence is reported too.
+fn missing_report_due(
+    newest: DateTime<Utc>,
+    reported_for: Option<DateTime<Utc>>,
+    now: DateTime<Utc>,
+) -> Option<DateTime<Utc>> {
+    (crate::hass_mqtt::sensor::is_missing(newest, now) && reported_for != Some(newest))
+        .then_some(newest)
+}
+
 /// A value that is not a yes leaves the setting off
 fn prefer_lan_scenes_setting(value: Option<&str>) -> bool {
     value.is_some_and(|value| crate::lan_api::truthy(value.trim()).unwrap_or(false))
@@ -336,6 +348,10 @@ pub struct Device {
     pub rice_cooker_params: Option<NotifyRiceCookerProgramParams>,
 
     pub last_polled: Option<DateTime<Utc>>,
+
+    /// The time of the state that Home Assistant was last told was Missing, so
+    /// that a device that stays silent is reported once
+    pub missing_reported_for: Option<DateTime<Utc>>,
 
     /// How many times the light has announced a change of mode
     mode_change_count: u64,
@@ -687,6 +703,13 @@ impl Device {
     fn note_failed_poll_at(&mut self, now: DateTime<Utc>, retry: chrono::Duration) {
         let wait_less = (self.preferred_poll_interval() - retry).max(chrono::Duration::zero());
         self.last_polled.replace(now - wait_less);
+    }
+
+    /// The time of the state that has gone old enough for the Status sensor to
+    /// show Missing, if Home Assistant has not been told yet. A silent device
+    /// changes nothing, so nothing else would republish its Status.
+    pub fn missing_report_due(&self, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        missing_report_due(self.device_state()?.updated, self.missing_reported_for, now)
     }
 
     pub fn set_element_state(&mut self, params: NotifyElementState) {
@@ -3673,6 +3696,29 @@ mod test {
         });
         assert!(!other.supports_local_segments());
         assert_eq!(other.supports_segmented_rgb(), None);
+    }
+
+    #[test]
+    fn a_silent_device_is_reported_missing_once_per_silence() {
+        let now = Utc::now();
+        let stale = now - *crate::commands::serve::POLL_INTERVAL - chrono::Duration::minutes(5);
+
+        // Still fresh: nothing to tell Home Assistant
+        assert_eq!(missing_report_due(now, None, now), None);
+        // Gone silent, and not yet reported
+        assert_eq!(missing_report_due(stale, None, now), Some(stale));
+        // Reported already for this very state: once is enough
+        assert_eq!(missing_report_due(stale, Some(stale), now), None);
+        // It answered since, so the earlier report is for an older state,
+        // and its next silence is reported
+        let earlier = stale - chrono::Duration::hours(1);
+        assert_eq!(missing_report_due(stale, Some(earlier), now), Some(stale));
+    }
+
+    #[test]
+    fn a_device_with_no_state_is_not_reported_missing() {
+        let device = Device::new("H705C", "AA:BB:CC:DD:EE:FF:70:5C");
+        assert_eq!(device.missing_report_due(Utc::now()), None);
     }
 
     #[test]

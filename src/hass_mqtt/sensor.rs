@@ -664,16 +664,20 @@ impl DeviceStatusDiagnostic {
     }
 }
 
+/// Whether a state last read at `updated` is old enough for the Status sensor
+/// to show the device as Missing: a poll is overdue by half a minute
+pub fn is_missing(updated: DateTime<Utc>, now: DateTime<Utc>) -> bool {
+    now - updated > *POLL_INTERVAL + chrono::Duration::seconds(30)
+}
+
 /// Summarizes the device state for the Status sensor.
 /// A state that is fresh but reports the device as offline,
 /// as the Platform API does for a device that has lost its
 /// connection to the Govee cloud, is shown as Offline rather
 /// than Available.
 fn status_summary(state: Option<&DeviceState>, now: DateTime<Utc>) -> String {
-    let threshold = *POLL_INTERVAL + chrono::Duration::seconds(30);
-
     match state {
-        Some(state) if now - state.updated > threshold => "Missing",
+        Some(state) if is_missing(state.updated, now) => "Missing",
         Some(DeviceState {
             online: Some(false),
             ..
@@ -1757,6 +1761,15 @@ mod test {
             )
         };
         assert_ne!(attributes(&dim), attributes(&bright));
+    }
+
+    #[test]
+    fn a_state_is_missing_once_a_poll_is_half_a_minute_overdue() {
+        let now = Utc::now();
+        let limit = *POLL_INTERVAL + chrono::Duration::seconds(30);
+        assert!(!is_missing(now, now));
+        assert!(!is_missing(now - limit, now));
+        assert!(is_missing(now - limit - chrono::Duration::seconds(1), now));
     }
 
     #[test]

@@ -1758,6 +1758,21 @@ impl State {
         anyhow::bail!("Unable to control segment {segment} brightness for {device}");
     }
 
+    /// Tells Home Assistant, once, that a device has been silent long enough
+    /// for its Status to read Missing. Nothing else would: a silent device
+    /// changes nothing to be published, so its Status kept its last value.
+    pub async fn report_if_missing(self: &Arc<Self>, device: &Device) {
+        let Some(newest) = device.missing_report_due(chrono::Utc::now()) else {
+            return;
+        };
+        self.device_mut(&device.sku, &device.id)
+            .await
+            .missing_reported_for = Some(newest);
+        if let Err(err) = self.notify_of_state_change(&device.id).await {
+            log::warn!("while reporting {device} as missing: {err:#}");
+        }
+    }
+
     /// Sets one segment's colour (and brightness, if given) through Govee's
     /// cloud, together with the other segment commands for the same device that
     /// arrive within a moment. Returns when they have been sent, with the
