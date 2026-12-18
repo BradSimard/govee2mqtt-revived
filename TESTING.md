@@ -66,6 +66,12 @@ New in the fourth pre-release:
 | Any device | Open the web page, choose **Report a problem** | Whether the report loads, shows nothing private, and the GitHub page opens filled in |
 | Tap-to-Run shortcuts | Run one | Whether it still works |
 
+New in the sixty-ninth pre-release:
+
+| You have | Try | Tell us |
+|---|---|---|
+| A LAN light on a wall switch, with Unavailable When LAN Stops Answering off | Cut its power while the bridge runs and wait 16 minutes | Whether its Status sensor changes to Missing, and whether it goes back to Available when the power returns |
+
 New in the sixty-eighth pre-release:
 
 | You have | Try | Tell us |

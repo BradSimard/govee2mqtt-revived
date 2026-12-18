@@ -1,4 +1,4 @@
-# Govee to MQTT (Revived): sixty-eighth pre-release
+# Govee to MQTT (Revived): sixty-ninth pre-release
 
 Based on [wez/govee2mqtt](https://github.com/wez/govee2mqtt) `2026.03.25-ab9deb66`.
 
@@ -29,6 +29,21 @@ cannot recover by itself, and relies on being restarted.
 
 References such as `wez#739` are issues and pull requests in
 [wez/govee2mqtt](https://github.com/wez/govee2mqtt).
+
+## New since the sixty-eighth pre-release
+
+* **A silent device's Status now reaches Missing.** A light that stops
+  answering, such as one whose power is cut at the wall, changed nothing for
+  the Status sensor to report, so Home Assistant kept showing its last Status,
+  Available, for as long as it stayed silent. The bridge now republishes the
+  device once, when its last reading is a poll and half a minute overdue (a
+  little over 15 minutes), so that its Status reads Missing. The light's own
+  on or off is not changed: Unavailable When LAN Stops Answering is still the
+  setting that marks a light unavailable. After a restart with the light still
+  unpowered nothing has seen it answer, so this does not cover that case.
+  Found and reported by crameyg (#57).
+
+**Not yet tried with this code** on a light whose power is cut.
 
 ## New since the sixty-seventh pre-release
 

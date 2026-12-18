@@ -1,5 +1,11 @@
 # Changelog
 
+## Sixty-ninth pre-release
+
+- A device that goes silent has its Status republished once, so it reads Missing instead of keeping its last value
+
+Details: https://github.com/fleshinachair/govee2mqtt-revived/blob/main/RELEASE_NOTES.md
+
 ## Sixty-eighth pre-release
 
 - Screen Sync select for the H6099 TV backlight (Movie or Game, Part or All); a test, untried on a lamp

@@ -37,7 +37,18 @@ After 1.0, fixes are still released as soon as they are ready.
 
 ---
 
-## Status: sixty-eighth pre-release
+## Status: sixty-ninth pre-release
+
+On 2026-12-18: a silent device's Status is republished once so that it reads
+Missing (`State::report_if_missing`, `Device::missing_report_due`; fork #57,
+crameyg; untried on a lamp). Not covered: a light unpowered since before a
+restart (nothing in the run has seen it answer; the cloud can report it online),
+to look at separately. #53 closed after theohmman confirmed the H6099 Screen
+Sync select. #45 waiting for a log taken after the restart.
+
+---
+
+## Earlier status: sixty-eighth pre-release
 
 On 2026-12-17: Screen Sync select for the H6099 (fork #53): four frames
 `33 05 00 <game> <area> 64 00 02` from praxis88 (lasswellt/govee-homeassistant#241),
